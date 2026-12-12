@@ -5,6 +5,34 @@ include_once "../inc/init.php";
 include_once ROOT_DIR . "/inc/connect.php";
 include_once "chart_support.php";
 
+if (!function_exists('getMedianIntervalSeconds')) {
+    /**
+     * Determine the typical logging interval (in seconds) from a sorted timestamp => value array.
+     * Falls back to 300 seconds (5 minutes) when fewer than 2 samples are available.
+     */
+    function getMedianIntervalSeconds(array $timeValueMap, int $defaultSeconds = 300): int
+    {
+        $timestamps = array_keys($timeValueMap);
+        $count = count($timestamps);
+        if ($count < 2) {
+            return $defaultSeconds;
+        }
+        $diffs = array();
+        for ($i = 1; $i < $count; $i++) {
+            $diff = $timestamps[$i] - $timestamps[$i - 1];
+            if ($diff > 0) {
+                $diffs[] = $diff;
+            }
+        }
+        if (count($diffs) === 0) {
+            return $defaultSeconds;
+        }
+        sort($diffs);
+        $median = (int)$diffs[(int)floor((count($diffs) - 1) / 2)];
+        return ($median > 0 && $median <= 3600) ? $median : $defaultSeconds;
+    }
+}
+
 $inverter_name = "";
 if (isset($_GET['date'])) {
     $chartdatestring = html_entity_decode($_GET['date']);
@@ -47,8 +75,11 @@ if (mysqli_num_rows($result) == 0) {
     $datum = datefmt_format($formatter, $chartdate);
 
     while ($row = mysqli_fetch_array($result)) {
-        $db_datetime_str = $row['Datum_Dag']; // date string from DB in UTC or local DateTime
         $inverter_name = $row['naam'];
+        if (!in_array($inverter_name, PLANT_NAMES)) {
+            continue;
+        }
+        $db_datetime_str = $row['Datum_Dag']; // date string from DB in UTC or local DateTime
         $dateTimeUTC = convertLocalDateTime($db_datetime_str); // date converted in UCT
         $unixTimeUTC = convertToUnixTimestamp($dateTimeUTC); // unix timestamp in UTC
         $unixTimeUTC = $unixTimeUTC - ($unixTimeUTC % 60);  // round to nearest minute (skip seconds)
@@ -88,6 +119,9 @@ $resultmd = mysqli_query($con, $sqlmdinv) or die("Query failed. dag-max-dag " . 
 if (mysqli_num_rows($resultmd) > 0) {
     while ($row = mysqli_fetch_array($resultmd)) {
         $inverter_name = $row['Naam'];
+        if (!in_array($inverter_name, PLANT_NAMES)) {
+            continue;
+        }
         $time_only = substr($row['Datum_Dag'], -9);
         $today_max = $chartdatestring . $time_only; // current chart date string + max time
         $today_max_utc = convertLocalDateTime($today_max); // date in UTC
@@ -106,7 +140,8 @@ if (mysqli_num_rows($resultmd) > 0) {
 
 // -----------------------------  build data for chart -----------------------------------------------------------------
 $myColors = colorsPerInverter();
-$utcDateArray = array_unique($utcDateArray);
+$utcDateArray = array_values(array_unique($utcDateArray));
+sort($utcDateArray);
 $labels = convertValueArrayToDataString($utcDateArray);
 
 // day line per inverter --------------------------------------------------------------
@@ -123,17 +158,34 @@ foreach (PLANT_NAMES as $key => $inverter_name) {
     $cumSum = 0;
     $inverterCount++;
 
+    $dataZonPHP[$inverter_name]['totalValue'] = 0;
+    $dataZonPHP[$inverter_name]['peak'] = $params[$inverter_name]["capacity"];
+    $dataZonPHP[$inverter_name]['lastDate'] = "--:--";
+    $dataZonPHP[$inverter_name]['lastValue'] = 0;
+    $dataZonPHP[$inverter_name]['todayMax'] = 0;
+
     // all values for current inverter if set
     if (isset($allValuesPerInverter[$inverter_name])) {
         $inverterValues = $allValuesPerInverter[$inverter_name];
+        ksort($inverterValues);
+        $baseInterval = getMedianIntervalSeconds($inverterValues);
+        $prevInverterTime = null;
 
-        // loop over all times from all inverters from min to max
-        for ($time = $max_first_val; $time <= $max_last_val; $time += 300) {
+        // loop over actual sorted timestamps across all active inverters
+        foreach ($utcDateArray as $time) {
             $currentInverterVal = "NaN";
             $timeInMillis = $time * 1000;
             if (isset($inverterValues[$time])) {
                 $currentInverterVal = $inverterValues[$time];
-                $cumSum += ($currentInverterVal / 12);
+                $intervalSeconds = $baseInterval;
+                if ($prevInverterTime !== null) {
+                    $dt = $time - $prevInverterTime;
+                    if ($dt > 0 && $dt <= $baseInterval * 2) {
+                        $intervalSeconds = $dt;
+                    }
+                }
+                $cumSum += ($currentInverterVal * $intervalSeconds / 3600);
+                $prevInverterTime = $time;
             }
             $cumDataString .= "{x: $timeInMillis, y: $cumSum},";
             $dataSeriesString .= '{x:' . $timeInMillis . ', y: ' . $currentInverterVal . '},';
@@ -169,6 +221,7 @@ foreach (PLANT_NAMES as $key => $inverter_name) {
                     expectedValue: 0,
                     maxIndex: 0,
                     fill: true,
+                    spanGaps: true,
                     pointStyle: false,                                         
                     backgroundColor: function(context) {                         
                        var gradientFill = ctx.createLinearGradient(0, 0, 0, 500);                                   
@@ -190,9 +243,20 @@ foreach (PLANT_NAMES as $key => $inverter_name) {
     $inverterMaxDayCumSum = 0;
     if (isset($allValuesMaxDay[$inverter_name])) {
         $inverterMaxValues = $allValuesMaxDay[$inverter_name];
+        ksort($inverterMaxValues);
+        $maxBaseInterval = getMedianIntervalSeconds($inverterMaxValues);
+        $prevMaxTime = null;
         foreach ($inverterMaxValues as $time => $currentVal) {
             $dataSeriesMaxString .= '{x:' . ($time * 1000) . ', y:' . $currentVal . '},';
-            $inverterMaxDayCumSum += $currentVal / 12;
+            $intervalSeconds = $maxBaseInterval;
+            if ($prevMaxTime !== null) {
+                $dt = $time - $prevMaxTime;
+                if ($dt > 0 && $dt <= $maxBaseInterval * 2) {
+                    $intervalSeconds = $dt;
+                }
+            }
+            $inverterMaxDayCumSum += ($currentVal * $intervalSeconds / 3600);
+            $prevMaxTime = $time;
         }
     }
     $dataZonPHP[$inverter_name]['maxDay'] = $nice_max_date;
