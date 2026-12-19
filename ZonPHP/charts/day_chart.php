@@ -58,84 +58,142 @@ $utcDateArray = array();
 $allValuesPerInverter = array();
 $dataZonPHP = array();
 
-$sql = "SELECT SUM( Geg_Dag ) AS gem, naam, Datum_Dag" .
-    " FROM " . TABLE_PREFIX . "_dag " .
-    " WHERE Datum_Dag >= '" . date("Y-m-d", $chartdate) . " 00:00:00' " .
-    " AND Datum_Dag < '" . date("Y-m-d", $chartdate) . " 23:59:00' " .
-    " GROUP BY Datum_Dag, naam " .
-    " ORDER BY Datum_Dag ASC";
-// todo: filter on active plants with e.g. naam in ("SEEHASE", "TILLY") for safety
+$activePlants = array_values(PLANT_NAMES);
+$plantCount = count($activePlants);
+$plantPlaceholders = $plantCount > 0 ? implode(',', array_fill(0, $plantCount, '?')) : '';
+$plantTypes = str_repeat('s', $plantCount);
 
-$result = mysqli_query($con, $sql) or die("Query failed. dag " . mysqli_error($con));
-if (mysqli_num_rows($result) == 0) {
+if ($plantCount > 0) {
+    $dayStart = $chartdatestring . " 00:00:00";
+    $dayEnd = $chartdatestring . " 23:59:00";
+    $sql = "SELECT SUM( Geg_Dag ) AS gem, naam, Datum_Dag" .
+        " FROM " . TABLE_PREFIX . "_dag " .
+        " WHERE Datum_Dag >= ? AND Datum_Dag < ? AND naam IN ($plantPlaceholders)" .
+        " GROUP BY Datum_Dag, naam " .
+        " ORDER BY Datum_Dag ASC";
+
+    $stmt = mysqli_prepare($con, $sql);
+    if ($stmt === false) {
+        error_log("day_chart.php prepare failed (dag): " . mysqli_error($con));
+        die("Query failed.");
+    }
+    mysqli_stmt_bind_param($stmt, "ss" . $plantTypes, ...array_merge([$dayStart, $dayEnd], $activePlants));
+    if (!mysqli_stmt_execute($stmt)) {
+        error_log("day_chart.php execute failed (dag): " . mysqli_stmt_error($stmt));
+        mysqli_stmt_close($stmt);
+        die("Query failed.");
+    }
+    $result = mysqli_stmt_get_result($stmt);
+    if ($result && mysqli_num_rows($result) > 0) {
+        while ($row = mysqli_fetch_array($result)) {
+            $inverter_name = $row['naam'];
+            if (!in_array($inverter_name, PLANT_NAMES)) {
+                continue;
+            }
+            $db_datetime_str = $row['Datum_Dag']; // date string from DB in UTC or local DateTime
+            $dateTimeUTC = convertLocalDateTime($db_datetime_str); // date converted in UCT
+            $unixTimeUTC = convertToUnixTimestamp($dateTimeUTC); // unix timestamp in UTC
+            $unixTimeUTC = $unixTimeUTC - ($unixTimeUTC % 60);  // round to nearest minute (skip seconds)
+            $utcDateArray[] = $unixTimeUTC;
+            $allValuesPerInverter[$inverter_name][$unixTimeUTC] = $row['gem'];
+            // remember first and last date
+            if ($max_first_val > $unixTimeUTC) {
+                $max_first_val = $unixTimeUTC;
+            }
+            if ($max_last_val < $unixTimeUTC) {
+                $max_last_val = $unixTimeUTC;
+            }
+        }
+    }
+    mysqli_stmt_close($stmt);
+}
+
+$hasDayData = !empty($allValuesPerInverter);
+$noDataMessage = "";
+if (!$hasDayData) {
     $formatter->setPattern('d LLLL yyyy');
-    $datum = getTxt("nodata") . datefmt_format($formatter, $chartdate);
+    $noDataMessage = getTxt("nodata") . datefmt_format($formatter, $chartdate);
+    $datum = $noDataMessage;
 } else {
     $formatter->setPattern('d LLL yyyy');
     $datum = datefmt_format($formatter, $chartdate);
-
-    while ($row = mysqli_fetch_array($result)) {
-        $inverter_name = $row['naam'];
-        if (!in_array($inverter_name, PLANT_NAMES)) {
-            continue;
-        }
-        $db_datetime_str = $row['Datum_Dag']; // date string from DB in UTC or local DateTime
-        $dateTimeUTC = convertLocalDateTime($db_datetime_str); // date converted in UCT
-        $unixTimeUTC = convertToUnixTimestamp($dateTimeUTC); // unix timestamp in UTC
-        $unixTimeUTC = $unixTimeUTC - ($unixTimeUTC % 60);  // round to nearest minute (skip seconds)
-        $utcDateArray[] = $unixTimeUTC;
-        $allValuesPerInverter[$inverter_name][$unixTimeUTC] = $row['gem'];
-        // remember first and last date
-        if ($max_first_val > $unixTimeUTC) {
-            $max_first_val = $unixTimeUTC;
-        }
-        if ($max_last_val < $unixTimeUTC) {
-            $max_last_val = $unixTimeUTC;
-        }
-    }
 }
 
-// get best day for current month (max value over all years for current month)
+// get best day for current month (max value over all years for current month, filtered by active plants)
 // Charts will calculate the max kWh
-$sqlmaxdag = "
-SELECT Datum_Maand, sum(Geg_Maand) as sum FROM " . TABLE_PREFIX . "_maand WHERE MONTH(Datum_Maand)='" . date('m', $chartdate) . "' " . " GROUP BY Datum_maand ORDER BY `sum` DESC limit 1";
-$resultmaxdag = mysqli_query($con, $sqlmaxdag) or die("Query failed. dag-max " . mysqli_error($con));
-$maxdag = date("m-d", time());
-if (mysqli_num_rows($resultmaxdag) > 0) {
-    while ($row = mysqli_fetch_array($resultmaxdag)) {
-        $maxdag = $row['Datum_Maand'];
+$maxdag = date("Y-m-d", $chartdate);
+$hasMaxDay = false;
+if ($plantCount > 0) {
+    $chartMonth = (int)date('m', $chartdate);
+    $sqlmaxdag = "SELECT Datum_Maand, SUM(Geg_Maand) AS sum" .
+        " FROM " . TABLE_PREFIX . "_maand" .
+        " WHERE MONTH(Datum_Maand) = ? AND Naam IN ($plantPlaceholders)" .
+        " GROUP BY Datum_Maand" .
+        " ORDER BY `sum` DESC LIMIT 1";
+    $stmtMax = mysqli_prepare($con, $sqlmaxdag);
+    if ($stmtMax === false) {
+        error_log("day_chart.php prepare failed (dag-max): " . mysqli_error($con));
+        die("Query failed.");
     }
+    mysqli_stmt_bind_param($stmtMax, "i" . $plantTypes, ...array_merge([$chartMonth], $activePlants));
+    if (!mysqli_stmt_execute($stmtMax)) {
+        error_log("day_chart.php execute failed (dag-max): " . mysqli_stmt_error($stmtMax));
+        mysqli_stmt_close($stmtMax);
+        die("Query failed.");
+    }
+    $resultmaxdag = mysqli_stmt_get_result($stmtMax);
+    if ($resultmaxdag && mysqli_num_rows($resultmaxdag) > 0) {
+        while ($row = mysqli_fetch_array($resultmaxdag)) {
+            $maxdag = $row['Datum_Maand'];
+            $hasMaxDay = true;
+        }
+    }
+    mysqli_stmt_close($stmtMax);
 }
 //query for the best day
 $nice_max_date = date("Y-m-d", strtotime($maxdag));
 $allValuesMaxDay = array();
-$sqlmdinv =
-    "SELECT Geg_Dag AS gem, Datum_Dag, Naam FROM " . TABLE_PREFIX . "_dag " .
-    "WHERE Datum_Dag >=  '" . date("Y-m-d", strtotime($maxdag)) . " 00:00:00' " .
-    "AND Datum_Dag <  '" . date("Y-m-d", strtotime($maxdag)) . " 23:59:00' " .
-    "ORDER BY Datum_Dag, Naam ASC";
-$resultmd = mysqli_query($con, $sqlmdinv) or die("Query failed. dag-max-dag " . mysqli_error($con));
-
-if (mysqli_num_rows($resultmd) > 0) {
-    while ($row = mysqli_fetch_array($resultmd)) {
-        $inverter_name = $row['Naam'];
-        if (!in_array($inverter_name, PLANT_NAMES)) {
-            continue;
-        }
-        $time_only = substr($row['Datum_Dag'], -9);
-        $today_max = $chartdatestring . $time_only; // current chart date string + max time
-        $today_max_utc = convertLocalDateTime($today_max); // date in UTC
-        $today_max_unix_utc = convertToUnixTimestamp($today_max_utc); // unix timestamp in UTC
-        $today_max_unix_utc = $today_max_unix_utc - ($today_max_unix_utc % 60); // round to nearest minute (skip seconds)
-        $allValuesMaxDay[$inverter_name][$today_max_unix_utc] = intval($row['gem']);
-        // remember first and last date
-        if ($max_first_val > $today_max_unix_utc) {
-            $max_first_val = $today_max_unix_utc;
-        }
-        if ($max_last_val < $today_max_unix_utc) {
-            $max_last_val = $today_max_unix_utc;
+if ($plantCount > 0 && $hasMaxDay) {
+    $maxDayStart = $nice_max_date . " 00:00:00";
+    $maxDayEnd = $nice_max_date . " 23:59:00";
+    $sqlmdinv =
+        "SELECT Geg_Dag AS gem, Datum_Dag, Naam FROM " . TABLE_PREFIX . "_dag " .
+        "WHERE Datum_Dag >= ? AND Datum_Dag < ? AND Naam IN ($plantPlaceholders) " .
+        "ORDER BY Datum_Dag, Naam ASC";
+    $stmtMd = mysqli_prepare($con, $sqlmdinv);
+    if ($stmtMd === false) {
+        error_log("day_chart.php prepare failed (dag-max-dag): " . mysqli_error($con));
+        die("Query failed.");
+    }
+    mysqli_stmt_bind_param($stmtMd, "ss" . $plantTypes, ...array_merge([$maxDayStart, $maxDayEnd], $activePlants));
+    if (!mysqli_stmt_execute($stmtMd)) {
+        error_log("day_chart.php execute failed (dag-max-dag): " . mysqli_stmt_error($stmtMd));
+        mysqli_stmt_close($stmtMd);
+        die("Query failed.");
+    }
+    $resultmd = mysqli_stmt_get_result($stmtMd);
+    if ($resultmd && mysqli_num_rows($resultmd) > 0) {
+        while ($row = mysqli_fetch_array($resultmd)) {
+            $inverter_name = $row['Naam'];
+            if (!in_array($inverter_name, PLANT_NAMES)) {
+                continue;
+            }
+            $time_only = substr($row['Datum_Dag'], -9);
+            $today_max = $chartdatestring . $time_only; // current chart date string + max time
+            $today_max_utc = convertLocalDateTime($today_max); // date in UTC
+            $today_max_unix_utc = convertToUnixTimestamp($today_max_utc); // unix timestamp in UTC
+            $today_max_unix_utc = $today_max_unix_utc - ($today_max_unix_utc % 60); // round to nearest minute (skip seconds)
+            $allValuesMaxDay[$inverter_name][$today_max_unix_utc] = intval($row['gem']);
+            // remember first and last date
+            if ($max_first_val > $today_max_unix_utc) {
+                $max_first_val = $today_max_unix_utc;
+            }
+            if ($max_last_val < $today_max_unix_utc) {
+                $max_last_val = $today_max_unix_utc;
+            }
         }
     }
+    mysqli_stmt_close($stmtMd);
 }
 
 // -----------------------------  build data for chart -----------------------------------------------------------------
@@ -371,7 +429,7 @@ if (strlen($str_temp_vals) > 0) {
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-zoom@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-crosshair@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
-<script src="<?= HTML_PATH ?>inc/js/chart_support.js"></script>
+<script src="<?= HTML_PATH ?>inc/js/chart_support.js?v=<?= filemtime(ROOT_DIR . '/inc/js/chart_support.js') ?>"></script>
 <script>
 
     $(function () {
@@ -568,6 +626,10 @@ if (strlen($str_temp_vals) > 0) {
                         customCanvasBackgroundColor: {
                             color: '<?= $colors['color_chartbackground'] ?>',
                         },
+                        noDataLabel: {
+                            display: <?= $hasDayData ? 'false' : 'true' ?>,
+                            text: <?= json_encode($noDataMessage, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>,
+                        },
                         legend: {
                             display: <?= $show_legende ?>,
                             position: 'bottom',
@@ -631,7 +693,7 @@ if (strlen($str_temp_vals) > 0) {
                         }
                     }
                 },
-                plugins: [getPlugin()],
+                plugins: typeof getNoDataPlugin === 'function' ? [getPlugin(), getNoDataPlugin()] : [getPlugin()],
             });
         }
     )
