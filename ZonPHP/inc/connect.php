@@ -33,6 +33,11 @@ ob_end_flush();
 /********************************************************************
  * internal caching (currently only for version check)
  *********************************************************************/
+$reconcileDoneFile = ROOT_DIR . DIRECTORY_SEPARATOR . 'reconcile.done.php';
+if (isset($_SESSION['lastupdate']) && is_file($reconcileDoneFile) && @filemtime($reconcileDoneFile) > (int)$_SESSION['lastupdate']) {
+    unset($_SESSION['lastupdate']);
+}
+
 if (isset($_SESSION['lastupdate']) && ($_SESSION['lastupdate'] + CACHE_TIMEOUT) > (time())) {
     // cache still valid --> do not reload cache but initialize some parameters from session
     if ($debugmode) error_log("cache hit --> ");

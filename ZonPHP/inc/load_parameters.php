@@ -127,6 +127,11 @@ function vadidateParamsGeneral(&$params): void
         addCheckMessage("INFO", "'importLocalDateAsUTC' not set in parameter.php, set to default = false");
         $params['importLocalDateAsUTC'] = false;
     }
+    if (!isset($params['importLookbackDays']) || !is_numeric($params['importLookbackDays']) || intval($params['importLookbackDays']) < 0) {
+        $params['importLookbackDays'] = 14;
+    } else {
+        $params['importLookbackDays'] = min(365, intval($params['importLookbackDays']));
+    }
     if (!isset($params['website'])) {
         addCheckMessage("INFO", "'website' not set in parameter.php, set to default = ''");
         $params['website'] = "";

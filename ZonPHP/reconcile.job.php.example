@@ -1,0 +1,39 @@
+<?php http_response_code(403); exit; ?>
+#######################################################################################################################
+#   ZonPHP ON-DEMAND RECONCILE JOB TEMPLATE
+#
+#   Copy or rename this file to "reconcile.job.php" inside your ZonPHP folder to start a reconcile run.
+#   KEEP line 1 (`<?php http_response_code(403); exit; ?>`) intact so direct HTTP access always returns 403.
+#
+#   Once finished, ZonPHP writes a summary to "reconcile.log.php" and automatically renames
+#   "reconcile.job.php" to "reconcile.done.php" so it will not run again.
+#######################################################################################################################
+
+# Optional: restrict date range (YYYY-MM-DD). Leave commented to scan all available CSV files on disk.
+# Existing database years without CSV files on disk are NEVER deleted or modified.
+# start_date = 2021-12-26
+# end_date = 2026-12-31
+
+# Optional: comma-separated plant names (must match plantNames in parameters.php). Omit for all plants.
+# plants = SOLAR1
+
+# true  = only import days completely missing in the database (very fast: < 1 s for 15 years)
+# false = full verify: compare every CSV against DB to also detect & repair partial or corrected days
+missing_days_only = true
+
+# true  = preview only: log all detected missing/mismatched days to reconcile.log.php without changing the DB
+# false = apply fixes to the database
+dry_run = false
+
+# true  = force-reimport every CSV in the date range even if row count and total kWh already match
+#         (useful after changing importLocalDateAsUTC or timezone settings). Ignored when missing_days_only = true.
+force_reimport = false
+
+# Max wall-clock seconds per web chunk (5..300, default: 20).
+# Automatically leaves a 10s safety margin below PHP/FastCGI's max_execution_time (commonly 30s)
+# so Apache/Nginx never aborts the request with HTTP 500. State is checkpointed every ~2s.
+max_seconds_per_run = 20
+
+# true  = show a themed auto-refreshing progress page while running and redirect to index.php when complete
+# false = keep showing the normal dashboard with a slim progress banner below the top menu
+show_progress_page = true

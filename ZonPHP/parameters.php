@@ -46,6 +46,11 @@ importer = none
 # default = false
 importLocalDateAsUTC = false
 
+# Number of past days to check automatically during normal import for late-arriving missing CSV files.
+# Set to 0 to disable automatic lookback (legacy forward-only behavior).
+# default = 14
+importLookbackDays = 14
+
 # Number in seconds to auto reload the website in your browser, if value is "0" auto reload is deactivated
 # default 300 = 5min
 autoReload = 300

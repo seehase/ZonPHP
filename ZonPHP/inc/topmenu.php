@@ -106,6 +106,9 @@ if ($params['debugMenu'] == "never") {
                     <li><a class="dropdown-item"
                            href="<?= HTML_PATH ?>validate.php"><?= getTxt("validateparams") ?> </a>
                     </li>
+                    <li><a class="dropdown-item"
+                           href="<?= HTML_PATH ?>docs.php"><?= getTxt("documentation") ?> </a>
+                    </li>
                     <?php
                     if (strlen($new_version_label) > 0) {
                         $newversion = getTxt("newversion");
@@ -125,3 +128,9 @@ if ($params['debugMenu'] == "never") {
         </div>
     </div>
 </nav>
+<?php
+if (!empty($GLOBALS['zonphpProgressBannerState']) && is_array($GLOBALS['zonphpProgressBannerState'])) {
+    require_once ROOT_DIR . '/inc/progress_view.php';
+    echo renderSlimProgressBanner($GLOBALS['zonphpProgressBannerState'], $colors ?? array());
+}
+?>

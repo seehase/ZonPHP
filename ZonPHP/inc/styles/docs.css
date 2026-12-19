@@ -1,0 +1,264 @@
+/* Themed Markdown documentation viewer matching ZonPHP's index layout and card style */
+
+.zp-docs-wrapper {
+    width: 100%;
+    margin: 0 0 8px 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: 260px minmax(0, 1fr);
+    gap: 6px;
+    align-items: start;
+}
+
+/* Match #menu_header_index and #footer_index breakpoints from style.css */
+@media only screen and (max-width: 929px) and (min-width: 500px) {
+    .zp-docs-wrapper {
+        width: 437px;
+        grid-template-columns: 1fr;
+    }
+}
+
+@media only screen and (max-width: 1360px) and (min-width: 930px) {
+    .zp-docs-wrapper {
+        width: 879px;
+    }
+}
+
+@media only screen and (max-width: 1860px) and (min-width: 1360px) {
+    .zp-docs-wrapper {
+        width: 1321px;
+    }
+}
+
+@media only screen and (max-width: 2260px) and (min-width: 1809px) {
+    .zp-docs-wrapper {
+        width: 1763px;
+    }
+}
+
+@media only screen and (max-width: 2660px) and (min-width: 2250px) {
+    .zp-docs-wrapper {
+        width: 2205px;
+    }
+}
+
+@media only screen and (max-width: 3060px) and (min-width: 2318px) {
+    .zp-docs-wrapper {
+        width: 2647px;
+    }
+}
+
+.zp-docs-card {
+    background: #ffffff;
+    border: 1px solid #000000;
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+.zp-docs-card-header {
+    padding: 6px 12px !important;
+    font-size: 14px !important;
+    font-weight: 700 !important;
+    text-align: center;
+    border-bottom: 1px solid #000000;
+    border-top-left-radius: 7px;
+    border-top-right-radius: 7px;
+}
+
+.zp-docs-sidebar {
+    position: sticky;
+    top: 12px;
+}
+
+.zp-docs-sidebar-body {
+    padding: 10px;
+}
+
+.zp-docs-nav {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.zp-docs-nav li {
+    margin-bottom: 4px;
+}
+
+.zp-docs-link {
+    display: block;
+    padding: 7px 10px;
+    border-radius: 6px;
+    color: #1f2937;
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.zp-docs-link:hover {
+    background: #f3f4f6;
+    color: #111827;
+}
+
+.zp-docs-link.active {
+    background: #e0e7ff;
+    color: #1e3a8a;
+    font-weight: 700;
+}
+
+.zp-docs-content {
+    padding: 20px 26px;
+    color: #1f2937;
+    line-height: 1.6;
+    font-size: 14px;
+}
+
+.zp-docs-alert,
+.zp-docs-empty {
+    padding: 12px 14px;
+    border-radius: 6px;
+    background: #fef3c7;
+    color: #92400e;
+    font-size: 13px;
+}
+
+.zp-md-article h1 {
+    font-size: 22px !important;
+    font-weight: 700;
+    line-height: 1.3;
+    margin: 0 0 14px 0;
+    padding: 0 0 8px 0;
+    border-bottom: 2px solid #e5e7eb;
+    color: #111827;
+}
+
+.zp-md-article h2 {
+    font-size: 17px !important;
+    font-weight: 700;
+    line-height: 1.35;
+    margin: 24px 0 10px 0;
+    padding: 0 0 5px 0;
+    border-bottom: 1px solid #e5e7eb;
+    color: #111827;
+}
+
+.zp-md-article h3 {
+    font-size: 15px !important;
+    font-weight: 700;
+    line-height: 1.4;
+    margin: 18px 0 6px 0;
+    padding: 0;
+    color: #1f2937;
+}
+
+.zp-md-article p {
+    margin: 0 0 12px 0;
+}
+
+.zp-md-article ul,
+.zp-md-article ol {
+    margin: 0 0 14px 0;
+    padding-left: 22px;
+}
+
+.zp-md-article li {
+    margin-bottom: 5px;
+}
+
+.zp-md-article code {
+    background: #f3f4f6;
+    color: #b91c1c;
+    padding: 2px 5px;
+    border-radius: 4px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.9em;
+}
+
+.zp-md-article pre {
+    background: #1f2937;
+    color: #f9fafb;
+    padding: 12px 14px;
+    border-radius: 6px;
+    overflow-x: auto;
+    margin: 0 0 16px 0;
+    line-height: 1.45;
+}
+
+.zp-md-article pre code {
+    background: transparent;
+    color: inherit;
+    padding: 0;
+    font-size: 12.5px;
+}
+
+.zp-md-article blockquote {
+    margin: 0 0 14px 0;
+    padding: 10px 14px;
+    border-left: 4px solid #3b82f6;
+    background: #eff6ff;
+    border-radius: 0 6px 6px 0;
+}
+
+.zp-md-article blockquote p {
+    margin: 0;
+}
+
+.zp-md-article .md-callout-warning {
+    border-left-color: #d97706;
+    background: #fffbeb;
+}
+
+.zp-md-article .md-callout-tip {
+    border-left-color: #16a34a;
+    background: #f0fdf4;
+}
+
+.zp-md-article .md-callout-title {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    margin-bottom: 4px;
+    color: #111827;
+}
+
+.zp-md-article .md-table-wrap {
+    overflow-x: auto;
+    margin: 0 0 16px 0;
+}
+
+.zp-md-article table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+
+.zp-md-article th,
+.zp-md-article td {
+    border: 1px solid #d1d5db;
+    padding: 7px 10px;
+    text-align: left;
+    vertical-align: top;
+}
+
+.zp-md-article th {
+    background: #f3f4f6;
+    font-weight: 700;
+    color: #111827;
+}
+
+.zp-md-article hr {
+    border: 0;
+    border-top: 1px solid #e5e7eb;
+    margin: 18px 0;
+}
+
+@media only screen and (max-width: 820px) {
+    .zp-docs-wrapper {
+        grid-template-columns: 1fr;
+    }
+    .zp-docs-sidebar {
+        position: static;
+    }
+    .zp-docs-content {
+        padding: 16px;
+    }
+}
