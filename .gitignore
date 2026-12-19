@@ -15,3 +15,9 @@
 /ZonPHP/parameters_dev.php
 /.vscode/
 /ZonPHP/WR**/
+/ZonPHP/reconcile.job.php
+/ZonPHP/reconcile.done.php
+/ZonPHP/reconcile.log.php
+/ZonPHP/reconcile.state.php
+/ZonPHP/reconcile.lock.php
+/ZonPHP/import.state.php
