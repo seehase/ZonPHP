@@ -41,6 +41,57 @@ function getPlugin() {
     }
 }
 
+function getNoDataPlugin() {
+    return {
+        id: 'noDataLabel',
+        afterDraw: (chart, args, options) => {
+            if (!options || !options.display || !options.text) {
+                return;
+            }
+            const {ctx, chartArea} = chart;
+            if (!chartArea || chartArea.width <= 0 || chartArea.height <= 0) {
+                return;
+            }
+            const centerX = (chartArea.left + chartArea.right) / 2;
+            const centerY = (chartArea.top + chartArea.bottom) / 2;
+            const fontSize = Math.max(12, Math.min(20, Math.round(chartArea.width / 22)));
+            const text = String(options.text);
+
+            ctx.save();
+            ctx.font = `600 ${fontSize}px sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+
+            const textMetrics = ctx.measureText(text);
+            const padX = Math.round(fontSize * 0.9);
+            const padY = Math.round(fontSize * 0.55);
+            const maxBoxWidth = Math.max(1, chartArea.width - 16);
+            const boxWidth = Math.min(textMetrics.width + padX * 2, maxBoxWidth);
+            const boxHeight = fontSize + padY * 2;
+            const boxX = centerX - boxWidth / 2;
+            const boxY = centerY - boxHeight / 2;
+            const radius = 6;
+
+            ctx.fillStyle = options.backgroundColor || 'rgba(0, 0, 0, 0.6)';
+            ctx.beginPath();
+            if (typeof ctx.roundRect === 'function') {
+                ctx.roundRect(boxX, boxY, boxWidth, boxHeight, radius);
+            } else {
+                ctx.rect(boxX, boxY, boxWidth, boxHeight);
+            }
+            ctx.fill();
+
+            ctx.strokeStyle = options.borderColor || 'rgba(255, 255, 255, 0.25)';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+
+            ctx.fillStyle = options.color || '#ffffff';
+            ctx.fillText(text, centerX, centerY, Math.max(1, boxWidth - padX));
+            ctx.restore();
+        }
+    };
+}
+
 function getCustomLegendClickHandler() {
     return function (e, legendItem, legend) {
         let chart = legend.chart;

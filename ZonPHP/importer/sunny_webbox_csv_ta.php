@@ -73,7 +73,8 @@ function mapLinesToDBValues(array $lines, string $name, $lastImportDate, $import
                     $currentWatt = $currentWattStr;
                 }
                 // insert only new data and value > 0
-                if ($currentWatt > 0 && ($currentTimeStamp != "") && (strtotime($currentTimeStamp) > strtotime($lastImportDate))) {
+                $isAfterLast = ($lastImportDate === null || $lastImportDate === '' || strtotime($currentTimeStamp) > strtotime($lastImportDate));
+                if ($currentWatt > 0 && ($currentTimeStamp != "") && $isAfterLast) {
                     $dbValues[] = array('name' => $name, 'timestamp' => $currentTimeStamp, 'watt' => $currentWatt, 'cummulatedkWh' => round($cummulatedkWh, 3));
                 }
             }

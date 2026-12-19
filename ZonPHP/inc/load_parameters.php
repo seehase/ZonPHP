@@ -127,6 +127,11 @@ function vadidateParamsGeneral(&$params): void
         addCheckMessage("INFO", "'importLocalDateAsUTC' not set in parameter.php, set to default = false");
         $params['importLocalDateAsUTC'] = false;
     }
+    if (!isset($params['importLookbackDays']) || !is_numeric($params['importLookbackDays']) || intval($params['importLookbackDays']) < 0) {
+        $params['importLookbackDays'] = 14;
+    } else {
+        $params['importLookbackDays'] = min(365, intval($params['importLookbackDays']));
+    }
     if (!isset($params['website'])) {
         addCheckMessage("INFO", "'website' not set in parameter.php, set to default = ''");
         $params['website'] = "";
@@ -278,9 +283,13 @@ function vadidatePlant($name, &$plant): void
         addCheckMessage("INFO", "['" . $name . "']['description'] not set in parameter.php, setting default ''");
         $plant['description'] = "";
     }
-    if (!isset($plant['importDateFormat'])) {
+    if (!isset($plant['importDateFormat']) || trim((string) $plant['importDateFormat']) === "") {
         // optional: format is parsed from input file, but can be overwritten
         $plant['importDateFormat'] = "d-m-Y H:i:s";
+        $plant['importDateFormatExplicit'] = false;
+    } else {
+        $plant['importDateFormat'] = trim((string) $plant['importDateFormat']);
+        $plant['importDateFormatExplicit'] = true;
     }
 }
 

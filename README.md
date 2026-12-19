@@ -45,6 +45,12 @@ If you want to check your configuration, please navigate to page "validate.php"
 
 All problems and warnings will be shown on this page with a hint how to solve
 
+### Late-Arriving CSVs, Initial Import Progress & On-Demand Reconcile
+* **Automatic lookback (`importLookbackDays`):** Normal imports automatically check the last 14 days (configurable in `parameters.php`) for late-arriving missing CSVs.
+* **Large initial imports:** When importing 100+ pending files (e.g., on an empty database), ZonPHP automatically imports in timeout-safe chunks with a themed progress page that redirects to `index.php` once complete.
+* **On-demand reconcile (`reconcile.job.php`):** To backfill older missing days or verify/repair partially imported or corrected historical CSVs without wiping your database, copy `ZonPHP/reconcile.job.php.example` to `ZonPHP/reconcile.job.php` and open `index.php` (or run `php ZonPHP/cli/reconcile.php`). Existing database years without CSVs on disk are always preserved.
+* **In-app documentation:** Open the **`?`** menu in the top bar and select **Documentation** (`docs.php`) to browse all Markdown guides inside `ZonPHP/docs/` (see [ZonPHP/docs/reconcile.md](ZonPHP/docs/reconcile.md)).
+
 ## Feedback / issues
 If you have any question or want to provide feedback please use gitHub issues
 https://github.com/seehase/ZonPHP/issues

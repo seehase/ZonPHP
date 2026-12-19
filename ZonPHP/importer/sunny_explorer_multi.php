@@ -1,75 +1,113 @@
 <?php
 global $con, $params;
 
-// Loop over all plants only one folder should contain the CSV files with values for all converters
+require_once ROOT_DIR . '/inc/sunny_explorer_parser.php';
+
+// Loop over all plants; only one folder should contain the CSV files with values for all converters
 foreach ($params['PLANTS'] as $name => $plant) {
     $lastImportDate = getLastImportDateForPlant($name, $con);
     $files_to_import = getFilesToImport($name, $lastImportDate, $plant['importPrefix'] . "-");
-    $importDateFormat = $plant['importDateFormat'];
     addDebugInfo("sunny_explorer_multi: LastStartImportDate: $lastImportDate - ImportFilesCount: " . count($files_to_import));
 
     foreach ($files_to_import as $import_filename) {
         addDebugInfo("sunny_explorer_multi: importFile: $import_filename");
-        $importData = readImportFile($import_filename, 0);
+        $importData = readSunnyExplorerLines($import_filename);
+        $parsedCache = array();
         $index = 0;
-        foreach ($params['PLANTS'] as $importName => $plant) {
+
+        foreach ($params['PLANTS'] as $importName => $importPlant) {
             addDebugInfo("sunny_explorer_multi: importFile: $import_filename -> plant: $importName");
-            $lastImportDate = getLastImportDateForPlant($importName, $con);
-            $dbValues = mapLinesToDBValues($importData, $importName, $lastImportDate, $importDateFormat, $index);
+            $plantLastImportDate = getLastImportDateForPlant($importName, $con);
+            $plantDateFormat = $importPlant['importDateFormat'];
+            $plantIsExplicitDateFormat = !empty($importPlant['importDateFormatExplicit']);
+
+            $cacheKey = $plantDateFormat . '|' . ($plantIsExplicitDateFormat ? '1' : '0');
+            if (!isset($parsedCache[$cacheKey])) {
+                $convertToUtc = !empty($params['importLocalDateAsUTC']);
+                $timeZone = isset($params['timeZone']) ? (string) $params['timeZone'] : 'UTC';
+                $parsedCache[$cacheKey] = parseSunnyExplorerCsv(
+                    $importData,
+                    (string) $plantDateFormat,
+                    $plantIsExplicitDateFormat,
+                    $convertToUtc,
+                    $timeZone
+                );
+            }
+
+            $dbValues = mapLinesToDBValues(
+                $importData,
+                $importName,
+                $plantLastImportDate,
+                $plantDateFormat,
+                $index,
+                $plantIsExplicitDateFormat,
+                $parsedCache[$cacheKey]
+            );
             prepareAndInsertData($dbValues, $con);
             $index++;
         }
     }
 }
 
-function mapLinesToDBValues(array $lines, string $name, $lastImportDate, $importDateFormat, $index): array
-{
+function mapLinesToDBValues(
+    array $lines,
+    string $name,
+    $lastImportDate,
+    $importDateFormat,
+    $index,
+    bool $isExplicitDateFormat = false,
+    ?array $parsedCsv = null
+): array {
     global $params;
+
     $dbValues = array();
-    $minkWhCounter = 0.0;
-    $lineCounter = 0;
-    $isFirstValueLine = true;
-    foreach ($lines as $line) {
-        $lineCounter++;
-        if ($lineCounter == 8) {
-            $importDateFormat = parseImportDateTimeFormat($line, $importDateFormat);
-        }
-        if ($lineCounter > 8) {
-            $lineValues = explode(";", $line);
-            // all values are available and not null
-            if (hasValidValues($lineValues, $index)) {
-                // first data row get initial $minkWhCounter value from first line
-                if ($isFirstValueLine) {
-                    $isFirstValueLine = false;
-                    $minkWhCounter = str_replace(',', '.', $lineValues[($index * 2) + 1]);
-                }
-                $dateFromDB = $lineValues[0];
-
-                // convert to UTC if parameter "importLocalDateAsUTC" is set to true otherwise it will remain localDate
-                if ($params['importLocalDateAsUTC']) {
-                    $convertedDate = convertLocalDateTime($dateFromDB, $importDateFormat, true); // in UTC now
-                } else {
-                    $convertedDate = $dateFromDB;  // keep local time
-                }
-                $convertedTimeStamp = convertToUnixTimestamp($convertedDate);
-                $currentTimeStamp = date("Y-m-d H:i:s", $convertedTimeStamp);
-                $currentkWhCounter = str_replace(',', '.', $lineValues[($index * 2) + 1]);
-                $cummulatedkWh = round($currentkWhCounter - $minkWhCounter, 3);
-                $currentWatt = 0;
-                $currentWattStr = trim(str_replace(',', '.', $lineValues[($index * 2) + 2]));
-                if (strlen($currentWattStr) > 0 && is_numeric($currentWattStr)) {
-                    $currentWatt = $currentWattStr * 1000;
-                }
-
-                // insert only new data and value > 0
-                if ($currentWatt > 0 && ($currentTimeStamp != "") && (strtotime($currentTimeStamp) > strtotime($lastImportDate))) {
-                    $dbValues[] = array('name' => $name, 'timestamp' => $currentTimeStamp, 'watt' => $currentWatt, 'cummulatedkWh' => round($cummulatedkWh, 3));
-                }
-
-            }
-        }
+    if ($parsedCsv === null && count($lines) === 0) {
+        return $dbValues;
     }
-    addDebugInfo("sunny_explorer: mapLinesToDBValues: ImportedLines: " . count($lines) . " - DataRows: " . count($dbValues));
+
+    if ($parsedCsv === null) {
+        $convertToUtc = !empty($params['importLocalDateAsUTC']);
+        $timeZone = isset($params['timeZone']) ? (string) $params['timeZone'] : 'UTC';
+        $parsedCsv = parseSunnyExplorerCsv($lines, (string) $importDateFormat, $isExplicitDateFormat, $convertToUtc, $timeZone);
+    }
+
+    $precision = $parsedCsv['meta']['precision'];
+    $lastImportTs = ($lastImportDate !== null && $lastImportDate !== '') ? strtotime((string) $lastImportDate) : false;
+    $minkWhCounter = null;
+
+    foreach ($parsedCsv['rows'] as $row) {
+        if (!isset($row['inverters'][$index])) {
+            continue;
+        }
+
+        $currentkWhCounter = $row['inverters'][$index]['kwh'];
+        $currentWatt = $row['inverters'][$index]['watt'];
+        if ($currentkWhCounter === null || $currentWatt === null) {
+            continue;
+        }
+
+        if ($minkWhCounter === null) {
+            $minkWhCounter = $currentkWhCounter;
+        }
+
+        $currentWatt = round($currentWatt, 3);
+        if ($currentWatt <= 0) {
+            continue;
+        }
+
+        if ($lastImportTs !== false && $row['unixTimestamp'] <= $lastImportTs) {
+            continue;
+        }
+
+        $cummulatedkWh = round($currentkWhCounter - $minkWhCounter, $precision);
+        $dbValues[] = array(
+            'name'          => $name,
+            'timestamp'     => $row['timestamp'],
+            'watt'          => $currentWatt,
+            'cummulatedkWh' => $cummulatedkWh,
+        );
+    }
+
+    addDebugInfo("sunny_explorer_multi: mapLinesToDBValues: ImportedLines: " . count($lines) . " - DataRows: " . count($dbValues));
     return $dbValues;
 }
-
