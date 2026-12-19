@@ -278,9 +278,13 @@ function vadidatePlant($name, &$plant): void
         addCheckMessage("INFO", "['" . $name . "']['description'] not set in parameter.php, setting default ''");
         $plant['description'] = "";
     }
-    if (!isset($plant['importDateFormat'])) {
+    if (!isset($plant['importDateFormat']) || trim((string) $plant['importDateFormat']) === "") {
         // optional: format is parsed from input file, but can be overwritten
         $plant['importDateFormat'] = "d-m-Y H:i:s";
+        $plant['importDateFormatExplicit'] = false;
+    } else {
+        $plant['importDateFormat'] = trim((string) $plant['importDateFormat']);
+        $plant['importDateFormatExplicit'] = true;
     }
 }
 

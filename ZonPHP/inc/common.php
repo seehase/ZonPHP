@@ -590,17 +590,25 @@ function getPhpInfo(): string
  * dd.MM.yyyy HH:mm:ss;kWh;kW
  * -->  "d.m.Y H:i:s"
  */
-function parseImportDateTimeFormat(string $line, string $default): string
+function parseImportDateTimeFormat(string $line, string $default, string $delimiter = ";"): string
 {
-    $parts = explode(";", $line);
-    if (count($parts) > 0) {
-        $format = $parts[0];
-        $format = str_replace("dd", "d", $format);
-        $format = str_replace("MM", "m", $format);
-        $format = str_replace("yyyy", "Y", $format);
-        $format = str_replace("HH", "H", $format);
-        $format = str_replace("mm", "i", $format);
-        $format = str_replace("ss", "s", $format);
+    $parts = explode($delimiter, $line);
+    if (count($parts) > 0 && trim($parts[0]) !== "") {
+        $tokenMap = array(
+            "yyyy" => "Y",
+            "YYYY" => "Y",
+            "yy"   => "y",
+            "YY"   => "y",
+            "dd"   => "d",
+            "DD"   => "d",
+            "MM"   => "m",
+            "HH"   => "H",
+            "hh"   => "h",
+            "mm"   => "i",
+            "ss"   => "s",
+            "tt"   => "A",
+        );
+        $format = strtr(trim($parts[0]), $tokenMap);
         addDebugInfo("parseImportDateTimeFormat: parsed import format from CSV: $line -> $format");
         return $format;
     } else {
