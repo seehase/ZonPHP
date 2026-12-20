@@ -63,43 +63,18 @@ global $params, $colors;
 
     <!-- override dynamic with parameter -->
     <style>
-        .ui-widget-content {
-            background: <?= $colors['color_menubackground'] ?>;
-        }
-
-        .ui-menu, .ui-menu-item, .ui-widget-content, .ui-widget-content a {
-            color: <?= $colors['color_menufont'] ?>;
-        }
-
-        .jqx-widget-content-zonphp {
-            background: <?= $colors['color_chartbackground'] ?>;
-        }
-
         .jqx-widget-header-zonphp {
             color: <?= $colors['color_windowfont'] ?>;
             border-color: #ffffff;
-            background: <?= $colors['color_windowcolor'] ?> url(<?= HTML_PATH . $colors['color_image_windowtitle'] ?>) left center scroll repeat-x
+            background: <?= $colors['color_windowcolor'] ?> url(<?= HTML_PATH . $colors['color_image_windowtitle'] ?>) left center scroll repeat-x;
         }
 
-        #footer a, #id_links a {
+        #footer a {
             color: <?= $colors['color_text_link1'] ?>;
         }
 
-        #footer a:hover, #id_links a:hover {
+        #footer a:hover {
             color: <?= $colors['color_text_link2'] ?>;
-        }
-
-        .sensorgauge {
-            color: <?= $colors['color_chart_text_subtitle'] ?>;
-        }
-
-        .jqx-gauge-label {
-            fill: <?= $colors['color_chart_labels_xaxis1'] ?>;
-            color: <?= $colors['color_chart_labels_xaxis1'] ?>;
-        }
-
-        .container {
-            background-color: <?= $colors['color_background'] ?>;
         }
 
         html, body {
@@ -109,26 +84,17 @@ global $params, $colors;
         #headerinverter, .dropdown-toggle {
             color: <?= $colors['color_menufont'] ?>;
             font-size: 18px;
-
-        }
-
-        #chart_header .dropdown-toggle {
-            color: white !important;
-            font-size: 14px;
-            position: static;
         }
 
         #chart_header {
             color: <?= $colors['color_windowfont'] ?>;
-            background: <?= $colors['color_windowcolor'] ?> url(<?= HTML_PATH . $colors['color_image_windowtitle'] ?>) left center scroll repeat-x
+            background: <?= $colors['color_windowcolor'] ?> url(<?= HTML_PATH . $colors['color_image_windowtitle'] ?>) left center scroll repeat-x;
         }
 
-        .btn-zonphp, .btn-zonphp:hover, .bootstrap-select .dropdown-toggle .filter-option {
+        .btn-zonphp, .btn-zonphp:hover {
             background-color: <?= $colors['color_button_background'] ?>;
             color: <?= $colors['color_button_text'] ?>;
         }
-
-
     </style>
     <script>
         $(document).ready(function () {

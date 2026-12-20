@@ -1,8 +1,8 @@
-#page-content, #content {
+#page-content {
     margin-left: 12px;
     margin-right: 12px;
     margin-top: 20px;
-    text-align: left;;
+    text-align: left;
 }
 
 #footer {
@@ -19,7 +19,6 @@
 #footer_index #footer {
     border-radius: 8px;
     border: 1px solid;
-    color: black;
 }
 
 
@@ -63,27 +62,11 @@ html, body {
     padding: 0;
     min-height: 100vh;
     position: relative;
-    font: 1em/1.75 Verdana, Arial, Helvetica, sans-serif
+    font: 1em/1.75 Verdana, Arial, Helvetica, sans-serif;
 }
 
 body {
     overflow-x: hidden;
-}
-
-#header {
-    position: relative;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: 55px;
-    background: #222;
-    border: 1px solid;
-    color: black
-}
-
-
-#header label:hover {
-    color: #95ce24
 }
 
 .theme {
@@ -109,7 +92,7 @@ h1 {
     font-weight: bolder;
 }
 
-.h2, h2 {
+h2 {
     font-size: 12pt;
     padding: 12px;
     font-weight: bolder;
@@ -137,11 +120,6 @@ h1 {
     will-change: transform;
 
     color: transparent;
-}
-
-.item.h2 {
-    height: 420px;
-    line-height: 420px;
 }
 
 .item-content {
@@ -189,6 +167,7 @@ h1 {
 .block2 {
     position: absolute !important;
     left: 15px !important;
+    background-clip: padding-box;
 }
 
 .block2:before {
@@ -196,10 +175,6 @@ h1 {
     display: inline-block;
     vertical-align: middle;
     height: 100%;
-}
-
-.block2 {
-    background-clip: padding-box;
 }
 
 #menu_header_index {
@@ -275,25 +250,20 @@ h1 {
 
 /*------------------*/
 
-#menu_header .navbar {
-    border-bottom-left-radius: 0;
-    border-bottom-right-radius: 0;
-    height: 45px;
-    width: 100%;
-}
-
-#menu_header_index .navbar {
-    height: 45px;
-    width: 100%;
-    border: 1px solid;
-    color: black;
-}
-
 .navbar {
     border-radius: 8px;
     height: 45px;
     width: 100%;
+}
 
+#menu_header .navbar {
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+}
+
+#menu_header_index .navbar {
+    border: 1px solid;
+    color: black;
 }
 
 .dropdown-toggle {
@@ -366,27 +336,16 @@ h1 {
 
 /* Add Animation */
 .modal-content, #caption {
-    -webkit-animation-name: zoom;
-    -webkit-animation-duration: 0.6s;
     animation-name: zoom;
     animation-duration: 0.6s;
 }
 
-@-webkit-keyframes zoom {
-    from {
-        -webkit-transform: scale(0)
-    }
-    to {
-        -webkit-transform: scale(1)
-    }
-}
-
 @keyframes zoom {
     from {
-        transform: scale(0)
+        transform: scale(0);
     }
     to {
-        transform: scale(1)
+        transform: scale(1);
     }
 }
 
@@ -421,11 +380,6 @@ label {
     table-layout: fixed;
     border-collapse: collapse;
     border-spacing: 1px;
-    text-align: left;
-}
-
-.table_component caption {
-    caption-side: top;
     text-align: left;
 }
 
