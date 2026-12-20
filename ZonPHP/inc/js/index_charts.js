@@ -1,404 +1,386 @@
-let grid = [];
-
 function docReady(fn) {
-    // see if DOM is already available
     if (document.readyState === "complete" || document.readyState === "interactive") {
-        // call on next available tick
         setTimeout(fn, 1);
     } else {
         document.addEventListener("DOMContentLoaded", fn);
     }
 }
 
+function isSafeHttpUrl(url) {
+    if (typeof url !== "string") {
+        return false;
+    }
+    const trimmed = url.trim();
+    return /^https?:\/\/[^\s<>"'`]+$/i.test(trimmed);
+}
+
+/**
+ * Safely render simple config text that may include <br> tags or http(s) <a> links
+ * without ever using innerHTML.
+ */
+function appendSafeFormattedText(parent, rawText) {
+    if (rawText == null) {
+        return;
+    }
+    const str = String(rawText);
+    const tokenRegex = /<br\s*\/?>|<a\s+[^>]*href\s*=\s*(?:"(https?:\/\/[^"]+)"|'(https?:\/\/[^']+)')[^>]*>([\s\S]*?)<\/a>/gi;
+    let lastIndex = 0;
+    let match;
+
+    while ((match = tokenRegex.exec(str)) !== null) {
+        if (match.index > lastIndex) {
+            parent.appendChild(document.createTextNode(str.slice(lastIndex, match.index)));
+        }
+        if (match[0].toLowerCase().startsWith("<br")) {
+            parent.appendChild(document.createElement("br"));
+        } else {
+            const href = match[1] || match[2] || "";
+            const label = match[3] || href;
+            if (isSafeHttpUrl(href)) {
+                const a = document.createElement("a");
+                a.href = href;
+                a.target = "_blank";
+                a.rel = "noopener noreferrer";
+                a.textContent = label;
+                parent.appendChild(a);
+            } else {
+                parent.appendChild(document.createTextNode(label));
+            }
+        }
+        lastIndex = tokenRegex.lastIndex;
+    }
+
+    if (lastIndex < str.length) {
+        parent.appendChild(document.createTextNode(str.slice(lastIndex)));
+    }
+}
+
 function showModalImage(myid) {
-    // https://www.w3schools.com/howto/howto_css_modal_images.asp
     const img = document.getElementById(myid);
     const modalImg = document.getElementById("modal-image");
     const captionText = document.getElementById("caption");
     const modal = document.getElementById("myModal");
+    if (!img || !modalImg || !captionText || !modal) {
+        return;
+    }
 
     modal.style.display = "block";
     modalImg.src = img.src;
-    captionText.innerHTML = img.alt;
-    modal.onclick = function () {
+    modalImg.alt = img.alt || "";
+    captionText.textContent = img.alt || "";
+
+    const closeModal = function () {
         modal.style.display = "none";
-    }
+        document.removeEventListener("keydown", onKeyDown);
+    };
+    const onKeyDown = function (e) {
+        if (e.key === "Escape") {
+            closeModal();
+        }
+    };
+    modal.onclick = closeModal;
+    document.addEventListener("keydown", onKeyDown);
 }
 
 function load_charts() {
-    grid = new Muuri('.grid', {
-        dragEnabled: false,
-        layout: {
-            fillGaps: true
+    const gridEl = document.querySelector(".grid");
+    if (!gridEl) {
+        return;
+    }
+
+    const headerclass = "jqx-window-header jqx-window-header-index-zonphp jqx-widget-header jqx-widget-header-zonphp jqx-disableselect jqx-disableselect-zonphp";
+
+    function createCard(options) {
+        const item = document.createElement("div");
+        item.className = "item";
+        item.setAttribute("data-id", options.id);
+
+        const card = document.createElement("div");
+        card.className = "item-content card";
+        if (theme && theme["color_chartbackground"]) {
+            card.style.backgroundColor = theme["color_chartbackground"];
         }
-    }).on('move', function () {
-        saveLayout(grid);
-    });
 
-    const layout = window.localStorage.getItem('layout');
-    if (layout) {
+        const header = document.createElement("div");
+        header.id = options.headerId || ("chart_header_" + options.id);
+        header.className = headerclass;
+        header.textContent = options.title || "";
 
-        loadLayout(grid, layout);
-    } else {
-        grid.layout(true);
+        if (options.href) {
+            const headerLink = document.createElement("a");
+            headerLink.className = "card-header-link";
+            headerLink.href = options.href;
+            headerLink.appendChild(header);
+            card.appendChild(headerLink);
+        } else {
+            card.appendChild(header);
+        }
+
+        const body = document.createElement("div");
+        body.id = options.id;
+        body.className = options.bodyClass || "card-body-wrap";
+        card.appendChild(body);
+
+        item.appendChild(card);
+        gridEl.appendChild(item);
+
+        return body;
     }
 
-    function serializeLayout(grid) {
-        const itemIds = grid.getItems().map(function (item) {
-            return item.getElement().getAttribute('data-id');
+    function loadChartCard(options) {
+        const body = createCard({
+            id: options.id,
+            headerId: options.headerId,
+            title: options.title,
+            href: options.href,
+            bodyClass: "card-body-wrap"
         });
-        return JSON.stringify(itemIds);
-    }
 
-    function saveLayout(grid) {
-        const layout = serializeLayout(grid);
-        window.localStorage.setItem('layout', layout);
-    }
-
-    function loadLayout(grid, serializedLayout) {
-        const layout = JSON.parse(serializedLayout);
-        const currentItems = grid.getItems();
-        const currentItemIds = currentItems.map(function (item) {
-            return item.getElement().getAttribute('data-id')
-        });
-        const newItems = [];
-        let itemId;
-        let itemIndex;
-
-        for (let i = 0; i < layout.length; i++) {
-            itemId = layout[i];
-            itemIndex = currentItemIds.indexOf(itemId);
-            if (itemIndex > -1) {
-                newItems.push(currentItems[itemIndex])
+        $.ajax({
+            url: options.url,
+            type: "post",
+            data: {"action": "indexpage"},
+            cache: false,
+            success: function (chartHtml) {
+                $(body).append(chartHtml);
             }
-        }
-        grid.sort(newItems, {layout: 'instant'});
+        });
     }
-
-    const headerclass = "jqx-window-header jqx-window-header-index-zonphp jqx-widget-header jqx-widget-header-zonphp jqx-disableselect jqx-disableselect-zonphp jqx-rc-t jqx-rc-t-zonphp";
-
-    /* load all charts according order */
-
-    function loadCard(name) {
-        name = name.toUpperCase();
-        switch (name) {
-            case 'DAY':
-                addDay();
-                break;
-            case 'MONTH':
-                addMonth();
-                break;
-            case 'YEAR':
-                addYear();
-                break;
-            case 'ALLYEARS':
-                addAllYears();
-                break;
-            case 'CUMULATIVE':
-                addCumulative();
-                break;
-            case 'YEARPERMONTH':
-                addLastYears();
-                break;
-            case 'FARM':
-                addFarm();
-                break;
-            case 'PLANTS':
-                addPlants();
-                break;
-            case 'IMAGES':
-                addImages();
-                break;
-            case 'TOP':
-                addBest();
-                break;
-            default:
-                console.log("Sorry, we are out of " + name);
-        }
-    }
-
-    function loadCharts() {
-        cardlayout.map(it => loadCard(it))
-    }
-
-    // loadLayout(grid, layout);
 
     function addDay() {
-        const id = "id_Day";
-        const itemTemplate = '' +
-            '<div class="item h4 w4" data-id="' + id + '">' +
-            '   <div  class="item-content card"> ' +
-            '       <a href="./pages/day.php"><div id="chart_header_day" class="' + headerclass + '">' + daytext + " - " + chartdatestring + '</div> </a> ' +
-            '       <div id="' + id + '">' +
-            '   </div>' +
-            '</div>';
-
-        const itemElem = document.createElement('div');
-        itemElem.innerHTML = itemTemplate;
-        grid.add(itemElem.firstChild);
-
-        const container = $('#' + id);
-        $.ajax({
-            url: 'charts/day_chart.php',
-            type: 'post',
-            data: {'action': 'indexpage'},
-            cache: false,
-            success: function (Chart) {
-                $(container).append(Chart);
-            }
+        loadChartCard({
+            id: "id_Day",
+            headerId: "chart_header_day",
+            title: daytext + " - " + chartdatestring,
+            href: "./pages/day.php",
+            url: "charts/day_chart.php"
         });
     }
 
     function addMonth() {
-        const id = "id_Month";
-        const itemTemplate = '' +
-            '<div class="item h4 w4" data-id="' + id + '">' +
-            '   <div  class="item-content card"> ' +
-            '       <a href="./pages/month.php"><div id="chart_header_month" class="' + headerclass + '">' + txt["chart_month_view"] + " - " + chartmonthstring + " " + chartyearstring + '</div> </a> ' +
-            '       <div id="' + id + '">' +
-            '   </div>' +
-            '</div>';
-
-        const itemElem = document.createElement('div');
-        itemElem.innerHTML = itemTemplate;
-        grid.add(itemElem.firstChild);
-
-        const container = $('#' + id);
-        $.ajax({
-            url: 'charts/month_chart.php',
-            type: 'post',
-            data: {'action': 'indexpage'},
-            cache: false,
-            success: function (chart) {
-                $(container).append(chart);
-            }
-        });
-    }
-
-    function addAllYears() {
-        const id = "id_AllYears";
-        const itemTemplate = '' +
-            '<div class="item h4 w4" data-id="' + id + '">' +
-            '   <div  class="item-content card"> ' +
-            '       <a href="./pages/years.php"><div id="chart_header_allYears" class="' + headerclass + '">' + txt["chart_years_view"] + '</div></a>' +
-            '       <div id ="' + id + '">' +
-            '   </div>' +
-            '</div>';
-
-        const itemElem = document.createElement('div');
-        itemElem.innerHTML = itemTemplate;
-        grid.add(itemElem.firstChild);
-
-        const container = $('#' + id);
-        $.ajax({
-            url: 'charts/years_chart.php',
-            type: 'post',
-            data: {'action': 'indexpage'},
-            cache: false,
-            success: function (chart) {
-                $(container).append(chart);
-            }
-        });
-    }
-
-
-    function addBest() {
-        const id = "id_Best";
-        const itemTemplate = '' +
-            '<div class="item h4 w4" data-id="' + id + '">' +
-            '   <div class="item-content card"> ' +
-            '       <a href="./pages/ranking.php"><div id="chart_header" class="' + headerclass + '">' + txt["ranking"] + '</div></a>' +
-            '       <div id="' + id + '">' +
-            '   </div>' +
-            '   </div>';
-        const itemElem = document.createElement('div');
-        itemElem.innerHTML = itemTemplate;
-        grid.add(itemElem.firstChild);
-
-        const container = $('#' + id);
-        $.ajax({
-            url: 'charts/ranking_chart.php',
-            type: 'post',
-            data: {'action': 'indexpage'},
-            cache: false,
-            success: function (chart) {
-                $(container).append(chart);
-            }
+        loadChartCard({
+            id: "id_Month",
+            headerId: "chart_header_month",
+            title: txt["chart_month_view"] + " - " + chartmonthstring + " " + chartyearstring,
+            href: "./pages/month.php",
+            url: "charts/month_chart.php"
         });
     }
 
     function addYear() {
-        const id = "id_Year";
-        const itemTemplate = '' +
-            '<div class="item h4 w4" data-id="' + id + '">' +
-            '   <div class="item-content card"> ' +
-            '       <a href="./pages/year.php"><div id="chart_header_year" class="' + headerclass + '">' + txt["chart_year_view"] + " - " + chartyearstring + '</div></a>' +
-            '       <div    id="' + id + '">' +
-            '   </div>' +
-            '</div>';
-        const itemElem = document.createElement('div');
-        itemElem.innerHTML = itemTemplate;
-        grid.add(itemElem.firstChild);
+        loadChartCard({
+            id: "id_Year",
+            headerId: "chart_header_year",
+            title: txt["chart_year_view"] + " - " + chartyearstring,
+            href: "./pages/year.php",
+            url: "charts/year_chart.php"
+        });
+    }
 
-        const container = $('#' + id);
-        $.ajax({
-            url: 'charts/year_chart.php',
-            type: 'post',
-            data: {'action': 'indexpage'},
-            cache: false,
-            success: function (chart) {
-                $(container).append(chart);
-            },
+    function addAllYears() {
+        loadChartCard({
+            id: "id_AllYears",
+            headerId: "chart_header_allYears",
+            title: txt["chart_years_view"],
+            href: "./pages/years.php",
+            url: "charts/years_chart.php"
         });
     }
 
     function addCumulative() {
-        const id = "id_Cumulative";
-        const itemTemplate = '' +
-            '<div class="item h4 w4" data-id="' + id + '">' +
-            '   <div class  ="item-content card"> ' +
-            '       <a href="./pages/years_cumulative.php"><div id="chart_header" class="' + headerclass + '">' + txt["chart_years_cumulative_view"] + '</div></a>' +
-            '       <div id="' + id + '">' +
-            '   </div>' +
-            '</div>';
-        const itemElem = document.createElement('div');
-        itemElem.innerHTML = itemTemplate;
-        grid.add(itemElem.firstChild);
-
-        const container = $('#' + id);
-        $.ajax({
-            url: 'charts/years_cumulative_chart.php',
-            type: 'post',
-            data: {'action': 'indexpage'},
-            cache: false,
-            success: function (chart) {
-                $(container).append(chart);
-            },
+        loadChartCard({
+            id: "id_Cumulative",
+            headerId: "chart_header_cumulative",
+            title: txt["chart_years_cumulative_view"],
+            href: "./pages/years_cumulative.php",
+            url: "charts/years_cumulative_chart.php"
         });
     }
 
     function addLastYears() {
-        const id = "id_LastYears";
-        const itemTemplate = '' +
-            '<div class="item h4 w4" data-id="' + id + '">' +
-            '   <div class="item-content card"> ' +
-            '       <a href="./pages/months.php"><div id="chart_header" class="' + headerclass + '">' + txt["chart_months_view"] + '</div></a>' +
-            '       <div id="' + id + '">' +
-            '   </div>' +
-            '</div>';
-        const itemElem = document.createElement('div');
-        itemElem.innerHTML = itemTemplate;
-        grid.add(itemElem.firstChild);
-
-        const container = $('#' + id);
-        $.ajax({
-            url: 'charts/months_chart.php',
-            type: 'post',
-            data: {'action': 'indexpage'},
-            cache: false,
-            success: function (chart) {
-                $(container).append(chart);
-            },
+        loadChartCard({
+            id: "id_LastYears",
+            headerId: "chart_header_lastYears",
+            title: txt["chart_months_view"],
+            href: "./pages/months.php",
+            url: "charts/months_chart.php"
         });
     }
 
+    function addBest() {
+        loadChartCard({
+            id: "id_Best",
+            headerId: "chart_header_best",
+            title: txt["ranking"],
+            href: "./pages/ranking.php",
+            url: "charts/ranking_chart.php"
+        });
+    }
+
+    function appendLabeledLine(container, label, value) {
+        const line = document.createElement("div");
+        line.className = "card-info-line";
+        line.textContent = label + " : " + (value != null ? value : "");
+        container.appendChild(line);
+    }
+
     function addFarm() {
-        const id = "id_farm";
-        let plants = farm['plants'];
-        let plantText = "";
-        for (const key in plants) {
-            plantText += txt['plant'] + ' : ' + key + '<br>';
-            plantText += txt['startdate'] + ' : ' + plants[key]['installationDate'] + '<br>';
-            plantText += txt['capacity'] + ' : ' + plants[key]['capacity'] + '<br><hr>'
+        const body = createCard({
+            id: "id_farm",
+            headerId: "chart_header_farm",
+            title: txt["card_farm_information"],
+            bodyClass: "card-body-wrap card-info-body"
+        });
+
+        const container = document.createElement("div");
+        container.className = "chart-container";
+
+        const heading = document.createElement("h1");
+        heading.textContent = farm["name"] || "";
+        container.appendChild(heading);
+
+        appendLabeledLine(container, txt["website"], farm["website"]);
+        appendLabeledLine(container, txt["location"], farm["location"]);
+        appendLabeledLine(container, txt["startdate"], farm["installationDate"]);
+        appendLabeledLine(container, txt["capacity"], farm["totalCapacity"]);
+        appendLabeledLine(container, txt["importer"], farm["importer"]);
+
+        const farmPlants = farm["plants"] || {};
+        const plantKeys = Object.keys(farmPlants);
+        if (plantKeys.length > 0) {
+            container.appendChild(document.createElement("hr"));
+            plantKeys.forEach(function (key, idx) {
+                appendLabeledLine(container, txt["plant"], key);
+                appendLabeledLine(container, txt["startdate"], farmPlants[key]["installationDate"]);
+                appendLabeledLine(container, txt["capacity"], farmPlants[key]["capacity"]);
+                if (idx < plantKeys.length - 1) {
+                    container.appendChild(document.createElement("hr"));
+                }
+            });
         }
 
-        const itemTemplate = '' +
-            '<div class="item h4 w4" data-id="' + id + '">' +
-            '   <div class="item-content card" style="background-color: ' + theme['color_chartbackground'] + ';"> ' +
-            '      <div id="chart_header" class="' + headerclass + '">' + txt["card_farm_information"] + '</div>' +
-            '      <div class="index_chart" id="' + id + '" ">' +
-            '          <div class="chart-container" >' +
-            '             <br>' +
-            '             <h1>' + farm['name'] + '</h1>' +
-            '             <br>' +
-            '             ' + txt['website'] + ' : ' + farm['website'] + '<br>' +
-            '             ' + txt['location'] + ' : ' + farm['location'] + '<br>' +
-            '             ' + txt['startdate'] + ' : ' + farm['installationDate'] + '<br>' +
-            '             ' + txt['capacity'] + ' : ' + farm['totalCapacity'] + '<br>' +
-            '             ' + txt['importer'] + ' : ' + farm['importer'] +
-            '             ' + '<hr>' + plantText +
-            '          </div>' +
-            '       </div>' +
-            '    </div>' +
-            '</div>';
-        const itemElem = document.createElement('div');
-        itemElem.innerHTML = itemTemplate;
-        grid.add(itemElem.firstChild);
+        body.appendChild(container);
     }
 
     function addPlants() {
-        let plants = farm['plants'];
-        for (const key in plants) {
-            let id = "id_plant_" + key;
-            const itemTemplate = '' +
-                '<div class="item h4 w4" data-id="' + id + '">' +
-                '   <div class="item-content card" style="background-color: ' + theme['color_chartbackground'] + ';"> ' +
-                '      <div id="chart_header" class="' + headerclass + '">' + txt['plant'] + ' - ' + key + '</div>' +
-                '      <div class="index_chart" id="' + id + '" ">' +
-                '          <div class="chart-container" >' +
-                '                 <br>' +
-                '                 ' + plants[key]['description'] + '<br>' +
-                '          </div>' +
-                '       </div>' +
-                '    </div>' +
-                '</div>';
-            const itemElem = document.createElement('div');
-            itemElem.innerHTML = itemTemplate;
-            grid.add(itemElem.firstChild);
+        const farmPlants = farm["plants"] || {};
+        for (const key in farmPlants) {
+            if (!Object.prototype.hasOwnProperty.call(farmPlants, key)) {
+                continue;
+            }
+            const body = createCard({
+                id: "id_plant_" + key,
+                headerId: "chart_header_plant_" + key,
+                title: txt["plant"] + " - " + key,
+                bodyClass: "card-body-wrap card-info-body"
+            });
+
+            const container = document.createElement("div");
+            container.className = "chart-container";
+            appendSafeFormattedText(container, farmPlants[key]["description"] || "");
+            body.appendChild(container);
         }
     }
 
     function addImages() {
         for (const key in images) {
-            let uri = '';
-            if (images[key]['uri'].indexOf("http") >= 0) {
-                uri = images[key]['uri'];
-            } else {
-                uri = './images/' + images[key]['uri'];
+            if (!Object.prototype.hasOwnProperty.call(images, key)) {
+                continue;
             }
-            let id = "id_image_" + key;
-            let link = '';
-            let newtab = images[key]['newtab'] || false;
-            let haslink = images[key]['link'] && images[key]['link'].length > 0;
-            let showModal = "";
-            if (haslink) {
-                if (images[key]['newtab']) {
-                    newtab = ' target="_blank" rel="noopener noreferrer"';
-                }
-                link = '<a href="' + images[key]['link'] + '"' + newtab + '>';
-            } else {
-                showModal = ' onclick="showModalImage(\'' + id + '\')" ';
+            const imgCfg = images[key];
+            const rawUri = String(imgCfg["uri"] || "").trim();
+            let uri = "";
+            if (isSafeHttpUrl(rawUri)) {
+                uri = rawUri;
+            } else if (rawUri && !rawUri.includes("..") && !rawUri.includes(":")) {
+                uri = "./images/" + rawUri.replace(/^\/+/, "");
             }
 
-            const itemTemplate = '' +
-                '<div class="item h4 w4" data-id="' + id + '">' +
-                '   <div class="item-content card" style="background-color: ' + theme['color_chartbackground'] + ';"> ' +
-                '      <div id="chart_header" class="' + headerclass + '">' + images[key]['title'] + '</div>' +
-                '      <div class="index_chart" id="' + "chart_" + id + '">' +
-                '         <div class="chart-container" >' +
-                '            <br><p>' + images[key]['description'] + '</p> ' +
-                '            <div>' + link +
-                '               <img class="index-image" id="' + id + '" ' + showModal + ' src="' + uri + '" alt="' + images[key]['title'] + '" width="400" height="300"> ' +
-                '            </div>' +
-                '         </div>' +
-                '     </div>' +
-                '   </div>' +
-                '</div>';
-            const itemElem = document.createElement('div');
-            itemElem.innerHTML = itemTemplate;
-            grid.add(itemElem.firstChild);
+            const imgId = "id_image_" + key;
+            const body = createCard({
+                id: "chart_" + imgId,
+                headerId: "chart_header_" + imgId,
+                title: imgCfg["title"] || "",
+                bodyClass: "card-body-wrap card-info-body card-image-body"
+            });
+
+            const container = document.createElement("div");
+            container.className = "chart-container card-image-container";
+
+            if (imgCfg["description"]) {
+                const desc = document.createElement("p");
+                desc.className = "card-image-desc";
+                appendSafeFormattedText(desc, imgCfg["description"]);
+                container.appendChild(desc);
+            }
+
+            const imgWrap = document.createElement("div");
+            imgWrap.className = "card-image-wrap";
+
+            const imgEl = document.createElement("img");
+            imgEl.className = "index-image";
+            imgEl.id = imgId;
+            imgEl.src = uri;
+            imgEl.alt = imgCfg["title"] || "";
+
+            const rawLink = String(imgCfg["link"] || "").trim();
+            if (isSafeHttpUrl(rawLink)) {
+                const linkEl = document.createElement("a");
+                linkEl.href = rawLink;
+                if (imgCfg["newtab"]) {
+                    linkEl.target = "_blank";
+                    linkEl.rel = "noopener noreferrer";
+                }
+                linkEl.appendChild(imgEl);
+                imgWrap.appendChild(linkEl);
+            } else {
+                imgEl.addEventListener("click", function () {
+                    showModalImage(imgId);
+                });
+                imgWrap.appendChild(imgEl);
+            }
+
+            container.appendChild(imgWrap);
+            body.appendChild(container);
         }
     }
 
-    loadCharts();
+    function loadCard(name) {
+        switch (String(name || "").toUpperCase()) {
+            case "DAY":
+                addDay();
+                break;
+            case "MONTH":
+                addMonth();
+                break;
+            case "YEAR":
+                addYear();
+                break;
+            case "ALLYEARS":
+                addAllYears();
+                break;
+            case "CUMULATIVE":
+                addCumulative();
+                break;
+            case "YEARPERMONTH":
+                addLastYears();
+                break;
+            case "FARM":
+                addFarm();
+                break;
+            case "PLANTS":
+                addPlants();
+                break;
+            case "IMAGES":
+                addImages();
+                break;
+            case "TOP":
+                addBest();
+                break;
+            default:
+                break;
+        }
+    }
+
+    cardlayout.forEach(loadCard);
 }

@@ -8,6 +8,11 @@ function getTxt($key)
     return $_SESSION["txt"][$key] ?? "undefined key: " . $key;
 }
 
+function h($value): string
+{
+    return htmlspecialchars((string)$value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
+
 function isValidLanguage($language): bool
 {
     $LANGUAGES = array("en", "de", "fr", "nl");

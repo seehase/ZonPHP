@@ -102,6 +102,19 @@ plantImages = image1, image2
 # default = "day, month, year, allYears, cumulative, yearPerMonth, top, farm, plants, images";
 cards = day, month, year, allYears, cumulative, yearPerMonth, farm, images, top, plants
 
+# Minimum width (in pixels) of a dashboard card on index.php before wrapping to fewer columns
+# Larger values produce wider charts and switch from e.g. 3 to 2 columns earlier (range: 280 - 1200)
+# default = 500
+cardMinWidth = 500
+
+# Height (in pixels) of dashboard chart cards on desktop screens (range: 240 - 800)
+# default = 400
+cardHeight = 400
+
+# Optional maximum number of columns on wide screens (0 = automatic based on cardMinWidth, range: 0 - 8)
+# default = 0
+cardMaxColumns = 0
+
 #######################################################################################################################
 #   This section database connections parameters and is mandatory.
 #   tablePrefix defaults to tgeg, only change with multiple ZonPHP instances

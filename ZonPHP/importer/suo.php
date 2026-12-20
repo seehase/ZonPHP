@@ -4,21 +4,29 @@ global $con, $params;
 // change coefficient if needed
 $coefficient = 1;
 
-$sql = "SELECT *
-	FROM " . TABLE_PREFIX . "_dag 
+$plantName = (string)($_SESSION['plant'] ?? '');
+$sql = "SELECT Datum_Dag
+	FROM " . TABLE_PREFIX . "_dag
+	WHERE Naam = ?
 	ORDER BY Datum_Dag DESC LIMIT 1";
-$result = mysqli_query($con, $sql) or die("Query failed. ERROR: " . mysqli_error($con));
 $dateTime = STARTDATE;
-if (mysqli_num_rows($result) > 0) {
-    while ($row = mysqli_fetch_array($result)) {
-        $dateTime = $row['Datum_Dag'];
+$stmtLast = mysqli_prepare($con, $sql);
+if ($stmtLast !== false) {
+    mysqli_stmt_bind_param($stmtLast, "s", $plantName);
+    if (mysqli_stmt_execute($stmtLast)) {
+        $result = mysqli_stmt_get_result($stmtLast);
+        if ($result && mysqli_num_rows($result) > 0) {
+            $row = mysqli_fetch_array($result);
+            $dateTime = $row['Datum_Dag'];
+        }
     }
+    mysqli_stmt_close($stmtLast);
 }
 
-$directory = ROOT_DIR . "/" . $_SESSION['plant'] . "/";
+$directory = ROOT_DIR . "/" . basename($plantName) . "/";
 $adag = array();
 for ($tel = 0; $tel <= 60; $tel++) {
-    $num = (date("ymd", strtotime("+" . $tel . " day", strtotime($dateTime))));//echo $num."<br />";
+    $num = (date("ymd", strtotime("+" . $tel . " day", strtotime($dateTime))));
     $HVL_suo = 0;
     $stHVL_suo = "0" . $HVL_suo;
     while (file_exists($directory . $num . $stHVL_suo . '.suo')) {
@@ -31,28 +39,41 @@ for ($tel = 0; $tel <= 60; $tel++) {
     }
 }
 
-$ieffectiefkwpiek = $params[$_SESSION['plant']]['capacity'];
+$ieffectiefkwpiek = $params[$plantName]['capacity'] ?? 0;
 foreach ($adag as $v) {
     $teller = 1;
-    $string1 = "";
-    //$string="insert into ".TABLE_PREFIX."_dag(Datum_Dag,Geg_Dag,KwH_Dag)values";
-    $string = "insert into " . TABLE_PREFIX . "_dag(IndexDag,Datum_Dag,Geg_Dag,kWh_Dag,Naam)values";
-    $file = fopen($v, "r") or die ("Kan " . $v . " niet openen");
+    $dagRows = array();
+    $maandDate = null;
+    $maandKwh = 0.0;
+    $file = fopen($v, "r");
+    if ($file === false) {
+        error_log("suo.php: cannot open $v");
+        continue;
+    }
     while (!feof($file)) {
         $geg_suo = fgets($file, 1024);
+        if ($geg_suo === false) {
+            break;
+        }
         $geg_suo = trim($geg_suo);
-        if ($teller > 5) {
-            if (!empty($geg_suo)) {
-                //echo "<pre>".print_r($geg_suo,true)."/<pre>";
-                list($TimeStamp, $GridMsTotW, $MeteringDykWh, $rest) = explode(";", $geg_suo);
-                $oTimeStamp = omzetdatum($TimeStamp);//date("Y-m-d H:i:s",strtotime($TimeStamp));
-                //echo $oTimeStamp.'<br />';
-                if ((strtotime($oTimeStamp) > strtotime($dateTime)) and ($oTimeStamp != "geen datumtijd")) {
+        if ($teller > 5 && !empty($geg_suo)) {
+            $parts = explode(";", $geg_suo);
+            if (count($parts) >= 3) {
+                $TimeStamp = $parts[0];
+                $GridMsTotW = (float)$parts[1];
+                $MeteringDykWh = (float)$parts[2] * $coefficient;
+                $oTimeStamp = omzetdatum($TimeStamp);
+                if ((strtotime($oTimeStamp) > strtotime($dateTime)) && ($oTimeStamp != "geen datumtijd")) {
                     $odatum = explode(" ", $oTimeStamp);
-                    $MeteringDykWh = $MeteringDykWh * $coefficient;
                     if ($GridMsTotW < 2 * $ieffectiefkwpiek) {
-                        $string .= "('" . $oTimeStamp . $_SESSION['plant'] . "','" . $oTimeStamp . "'," . $GridMsTotW . "," . $MeteringDykWh . ",'" . $_SESSION['plant'] . "'),";
-                        $string1 = "insert into " . TABLE_PREFIX . "_maand (IndexMaand,Datum_Maand,Geg_Maand,Naam)values('" . $odatum[0] . $_SESSION['plant'] . "','" . $odatum[0] . "'," . $MeteringDykWh . ",'" . $_SESSION['plant'] . "') ON DUPLICATE KEY UPDATE Geg_Maand=" . $MeteringDykWh;
+                        $dagRows[] = array(
+                            'id'  => $oTimeStamp . $plantName,
+                            'ts'  => $oTimeStamp,
+                            'pac' => $GridMsTotW,
+                            'kwh' => $MeteringDykWh,
+                        );
+                        $maandDate = $odatum[0];
+                        $maandKwh = $MeteringDykWh;
                     }
                 }
             }
@@ -60,13 +81,31 @@ foreach ($adag as $v) {
         $teller++;
     }
     fclose($file);
-    if ($string1 != "") {
-        $string = substr($string, 0, -1);
-        //echo $string;echo "<br />";
-        //echo $string1;echo "<br />";
-        //mysqli_query($con,"DELETE FROM ".TABLE_PREFIX."_maand WHERE Datum_Maand='".$odatum[0]."'") or die("Query failed. ERROR: ".mysqli_error($con));
-        mysqli_query($con, $string) or die("Query string failed. ERROR: " . mysqli_error($con));
-        mysqli_query($con, $string1) or die("Query string1 failed. ERROR: " . mysqli_error($con));
+
+    if (count($dagRows) > 0 && $maandDate !== null) {
+        $stmtDag = mysqli_prepare($con, "INSERT IGNORE INTO " . TABLE_PREFIX . "_dag (IndexDag, Datum_Dag, Geg_Dag, kWh_Dag, Naam) VALUES (?, ?, ?, ?, ?)");
+        if ($stmtDag !== false) {
+            foreach ($dagRows as $dr) {
+                mysqli_stmt_bind_param($stmtDag, "ssdds", $dr['id'], $dr['ts'], $dr['pac'], $dr['kwh'], $plantName);
+                if (!mysqli_stmt_execute($stmtDag)) {
+                    error_log("suo.php dag insert failed: " . mysqli_stmt_error($stmtDag));
+                }
+            }
+            mysqli_stmt_close($stmtDag);
+        }
+
+        $maandId = $maandDate . $plantName;
+        $stmtMaand = mysqli_prepare(
+            $con,
+            "INSERT INTO " . TABLE_PREFIX . "_maand (IndexMaand, Datum_Maand, Geg_Maand, Naam) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE Geg_Maand = ?"
+        );
+        if ($stmtMaand !== false) {
+            mysqli_stmt_bind_param($stmtMaand, "ssdsd", $maandId, $maandDate, $maandKwh, $plantName, $maandKwh);
+            if (!mysqli_stmt_execute($stmtMaand)) {
+                error_log("suo.php maand insert failed: " . mysqli_stmt_error($stmtMaand));
+            }
+            mysqli_stmt_close($stmtMaand);
+        }
     }
 }
 
@@ -75,46 +114,57 @@ foreach ($adag as $v) {
  * maak months.js bestand aan
  * ****************************************************************************
  */
-$sql = "SELECT MAX(Datum_Maand) AS maxi,SUM(Geg_Maand) AS som
+$sql = "SELECT MAX(Datum_Maand) AS maxi, SUM(Geg_Maand) AS som
 	FROM " . TABLE_PREFIX . "_maand
-	WHERE Naam='" . $_SESSION['plant'] . "'
-	GROUP BY DATE_FORMAT(Datum_Maand,'%y-%m')
+	WHERE Naam = ?
+	GROUP BY DATE_FORMAT(Datum_Maand, '%y-%m')
 	ORDER BY 1 DESC";
-$result = mysqli_query($con, $sql) or die("Query failed. ERROR: " . mysqli_error($con));
-if (mysqli_num_rows($result) == 0) {
-    $dateTime = "Leeg";
-} else {
-    $fp = fopen($directory . 'months.js', "w+");
-    while ($row = mysqli_fetch_array($result)) {
-        $datfile = date("d.m.y", strtotime($row['maxi']));
-        $dateTime = 'mo[mx++]="' . $datfile . "|" . floor($row['som'] * 1000) . '"';//echo $dateTime; //datum omzetten
-        //$fp = fopen('months1.js',"r+");
-        fwrite($fp, $dateTime . "\r\n");
+$stmtMonths = mysqli_prepare($con, $sql);
+if ($stmtMonths !== false) {
+    mysqli_stmt_bind_param($stmtMonths, "s", $plantName);
+    if (mysqli_stmt_execute($stmtMonths)) {
+        $result = mysqli_stmt_get_result($stmtMonths);
+        if ($result && mysqli_num_rows($result) > 0) {
+            $fp = @fopen($directory . 'months.js', "w+");
+            if ($fp !== false) {
+                while ($row = mysqli_fetch_array($result)) {
+                    $datfile = date("d.m.y", strtotime($row['maxi']));
+                    $dateTime = 'mo[mx++]="' . $datfile . "|" . floor($row['som'] * 1000) . '"';
+                    fwrite($fp, $dateTime . "\r\n");
+                }
+                fclose($fp);
+            }
+        }
     }
-    fclose($fp);
+    mysqli_stmt_close($stmtMonths);
 }
 
 /******************************************************************************
  * maak days_hist.js bestand aan
  * ****************************************************************************
  */
-$sql = "SELECT *
+$sql = "SELECT Datum_Maand, Geg_Maand
 	FROM " . TABLE_PREFIX . "_maand
-	WHERE Naam='" . $_SESSION['plant'] . "'
+	WHERE Naam = ?
 	ORDER BY Datum_Maand DESC";
-$result = mysqli_query($con, $sql) or die("Query failed. ERROR: " . mysqli_error($con));
-if (mysqli_num_rows($result) == 0) {
-    $dateTime = "Leeg";
-} else {
-    $fp = fopen($directory . 'days_hist.js', "w+");
-    while ($row = mysqli_fetch_array($result)) {
-        $datfile = date("d.m.y", strtotime($row['Datum_Maand']));
-        //echo $datfile."<br />";
-        $dateTime = 'da[dx++]="' . $datfile . "|" . floor($row['Geg_Maand'] * 1000) . ';1000"';//echo $dateTime; //datum omzetten
-        //$fp = fopen('months1.js',"r+");
-        fwrite($fp, $dateTime . "\r\n");
+$stmtDays = mysqli_prepare($con, $sql);
+if ($stmtDays !== false) {
+    mysqli_stmt_bind_param($stmtDays, "s", $plantName);
+    if (mysqli_stmt_execute($stmtDays)) {
+        $result = mysqli_stmt_get_result($stmtDays);
+        if ($result && mysqli_num_rows($result) > 0) {
+            $fp = @fopen($directory . 'days_hist.js', "w+");
+            if ($fp !== false) {
+                while ($row = mysqli_fetch_array($result)) {
+                    $datfile = date("d.m.y", strtotime($row['Datum_Maand']));
+                    $dateTime = 'da[dx++]="' . $datfile . "|" . floor($row['Geg_Maand'] * 1000) . ';1000"';
+                    fwrite($fp, $dateTime . "\r\n");
+                }
+                fclose($fp);
+            }
+        }
     }
-    fclose($fp);
+    mysqli_stmt_close($stmtDays);
 }
 
 

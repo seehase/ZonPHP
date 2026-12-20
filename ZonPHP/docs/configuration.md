@@ -29,6 +29,9 @@ All core settings for ZonPHP live in `parameters.php` inside the `ZonPHP` direct
 | `plantImages` | *(empty)* | Comma-separated list of image section IDs (e.g., `image1, image2`) to display as cards when `images` is included in `cards`. |
 | `overwrite_HTML_PATH` | *(auto)* | Optional override if ZonPHP cannot auto-detect your URL path (must include leading and trailing slashes, e.g., `"/zonphp/"`). |
 | `cards` | *(all)* | Comma-separated ordered list of cards shown on `index.php`. See [Dashboard Cards & Custom Themes](themes-and-cards.md). |
+| `cardMinWidth` | `500` | Minimum width (in px, range `280`–`1200`) of each dashboard card on `index.php` before wrapping to fewer columns. Larger values make charts wider and switch from e.g. 3 to 2 columns earlier. |
+| `cardHeight` | `400` | Height (in px, range `240`–`800`) of dashboard chart cards on desktop screens (automatically capped at `320px` on small mobile viewports). |
+| `cardMaxColumns` | `0` | Optional maximum number of dashboard columns on wide screens (`0` = automatic based on `cardMinWidth`, range `0`–`8`). |
 
 ---
 

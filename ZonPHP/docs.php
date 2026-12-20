@@ -72,8 +72,11 @@ $params['autoReload'] = $savedAutoReload;
                             <?php $isActive = ($activeDoc !== null && $activeDoc['slug'] === $slug); ?>
                             <li>
                                 <a class="zp-docs-link<?= $isActive ? ' active' : '' ?>"
-                                   href="<?= escapeDocsHtml(HTML_PATH . 'docs.php?doc=' . rawurlencode($slug)) ?>">
-                                    <?= escapeDocsHtml($docInfo['title']) ?>
+                                   href="<?= escapeDocsHtml(HTML_PATH . 'docs.php?doc=' . rawurlencode($slug)) ?>"<?= $isActive ? ' aria-current="page"' : '' ?>>
+                                    <span class="zp-menu-label"><?= escapeDocsHtml($docInfo['title']) ?></span>
+                                    <?php if ($isActive): ?>
+                                        <i class="fas fa-check zp-menu-check" aria-hidden="true"></i>
+                                    <?php endif; ?>
                                 </a>
                             </li>
                         <?php endforeach; ?>

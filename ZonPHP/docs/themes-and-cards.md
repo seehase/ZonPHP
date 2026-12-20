@@ -29,6 +29,20 @@ cards = day, month, year, allYears, cumulative, yearPerMonth, farm, images, top,
 
 Card names are case-insensitive. Omit any card you do not want on the home page.
 
+### Responsive Card Sizing
+
+Control how many columns appear on `index.php` and how large the dashboard charts render using three optional settings in `parameters.php`:
+
+```ini
+cardMinWidth = 500
+cardHeight = 400
+cardMaxColumns = 0
+```
+
+- `cardMinWidth` (`280`–`1200`, default `500`): Minimum width per card in pixels before the grid wraps to fewer columns. Mobile screens automatically render in a single full-width column.
+- `cardHeight` (`240`–`800`, default `400`): Desktop chart card height in pixels.
+- `cardMaxColumns` (`0`–`8`, default `0`): Caps the maximum column count on wide monitors (`0` = automatic).
+
 ---
 
 ## 2. Themes

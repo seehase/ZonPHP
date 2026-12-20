@@ -2,72 +2,35 @@
 
 .zp-docs-wrapper {
     width: 100%;
-    margin: 0 0 8px 0;
+    margin: 0;
     padding: 0;
     display: grid;
     grid-template-columns: 260px minmax(0, 1fr);
-    gap: 6px;
+    gap: 14px;
     align-items: start;
-}
-
-/* Match #menu_header_index and #footer_index breakpoints from style.css */
-@media only screen and (max-width: 929px) and (min-width: 500px) {
-    .zp-docs-wrapper {
-        width: 437px;
-        grid-template-columns: 1fr;
-    }
-}
-
-@media only screen and (max-width: 1360px) and (min-width: 930px) {
-    .zp-docs-wrapper {
-        width: 879px;
-    }
-}
-
-@media only screen and (max-width: 1860px) and (min-width: 1360px) {
-    .zp-docs-wrapper {
-        width: 1321px;
-    }
-}
-
-@media only screen and (max-width: 2260px) and (min-width: 1809px) {
-    .zp-docs-wrapper {
-        width: 1763px;
-    }
-}
-
-@media only screen and (max-width: 2660px) and (min-width: 2250px) {
-    .zp-docs-wrapper {
-        width: 2205px;
-    }
-}
-
-@media only screen and (max-width: 3060px) and (min-width: 2318px) {
-    .zp-docs-wrapper {
-        width: 2647px;
-    }
 }
 
 .zp-docs-card {
     background: #ffffff;
-    border: 1px solid #000000;
-    border-radius: 8px;
+    border: none;
+    border-radius: 0;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14);
     overflow: hidden;
 }
 
 .zp-docs-card-header {
     padding: 6px 12px !important;
+    min-height: 34px !important;
     font-size: 14px !important;
     font-weight: 700 !important;
     text-align: center;
-    border-bottom: 1px solid #000000;
-    border-top-left-radius: 7px;
-    border-top-right-radius: 7px;
+    border: none !important;
+    border-radius: 0;
 }
 
 .zp-docs-sidebar {
     position: sticky;
-    top: 12px;
+    top: var(--zp-header-height, 78px);
 }
 
 .zp-docs-sidebar-body {
@@ -85,24 +48,40 @@
 }
 
 .zp-docs-link {
-    display: block;
-    padding: 7px 10px;
-    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border-radius: 3px;
+    border-left: 3px solid transparent;
     color: #1f2937;
     text-decoration: none;
-    font-size: 13px;
+    font-size: 13.5px;
     font-weight: 500;
+    line-height: 1.35;
+    transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
 }
 
-.zp-docs-link:hover {
-    background: #f3f4f6;
+.zp-docs-link:hover,
+.zp-docs-link:focus-visible {
+    background: var(--zp-menu-hover-bg, rgba(40, 96, 144, 0.10));
     color: #111827;
+    border-left-color: var(--zp-menu-accent-muted, rgba(40, 96, 144, 0.45));
+    outline: none;
 }
 
 .zp-docs-link.active {
-    background: #e0e7ff;
-    color: #1e3a8a;
+    background: var(--zp-menu-active-bg, rgba(40, 96, 144, 0.16));
+    color: var(--zp-menu-accent, #286090);
+    border-left-color: var(--zp-menu-accent, #286090);
     font-weight: 700;
+}
+
+.zp-docs-link.active:hover,
+.zp-docs-link.active:focus-visible {
+    background: var(--zp-menu-active-hover-bg, rgba(40, 96, 144, 0.22));
+    color: var(--zp-menu-accent, #286090);
+    border-left-color: var(--zp-menu-accent, #286090);
 }
 
 .zp-docs-content {
@@ -115,10 +94,19 @@
 .zp-docs-alert,
 .zp-docs-empty {
     padding: 12px 14px;
-    border-radius: 6px;
+    border-radius: 0;
     background: #fef3c7;
     color: #92400e;
     font-size: 13px;
+}
+
+.zp-md-article h1,
+.zp-md-article h2,
+.zp-md-article h3,
+.zp-md-article h4,
+.zp-md-article h5,
+.zp-md-article h6 {
+    scroll-margin-top: var(--zp-header-height, 78px);
 }
 
 .zp-md-article h1 {
@@ -177,7 +165,7 @@
     background: #1f2937;
     color: #f9fafb;
     padding: 12px 14px;
-    border-radius: 6px;
+    border-radius: 0;
     overflow-x: auto;
     margin: 0 0 16px 0;
     line-height: 1.45;
@@ -195,7 +183,7 @@
     padding: 10px 14px;
     border-left: 4px solid #3b82f6;
     background: #eff6ff;
-    border-radius: 0 6px 6px 0;
+    border-radius: 0;
 }
 
 .zp-md-article blockquote p {
@@ -254,6 +242,7 @@
 @media only screen and (max-width: 820px) {
     .zp-docs-wrapper {
         grid-template-columns: 1fr;
+        gap: 12px;
     }
     .zp-docs-sidebar {
         position: static;

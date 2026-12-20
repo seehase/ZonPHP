@@ -5,31 +5,26 @@ include_once ROOT_DIR . "/inc/connect.php";
 include_once ROOT_DIR . "/inc/header.php";
 include_once "../charts/years_chart.php";
 
-$footer_display_style = "clear:both; ";
-$padding = '- 0px';
-$corners = 'border-bottom-left-radius: 0px !important; border-bottom-right-radius: 0px;';
-
 $myKeys = array_keys($sum_per_year);
+$yearRangeLabel = count($myKeys) > 0 ? ("&nbsp;" . h(min($myKeys)) . " - " . h(max($myKeys))) : "";
 ?>
-<script>
-    $(document).ready(function () {
-        $("#resize ").height(<?= BIG_CHART_HIGHT ?>);
-    });
-</script>
 
 <div id="page-content">
-    <div id='resize' class="bigCharts"
-         style="<?= WINDOW_STYLE_CHART ?>; padding-bottom: calc(136px <?= $padding; ?>); ">
-        <div id="menu_header">
-            <?php include_once ROOT_DIR . "/inc/topmenu.php"; ?>
-        </div>
+    <div id="menu_header_index">
+        <?php include_once ROOT_DIR . "/inc/topmenu.php"; ?>
+    </div>
+
+    <div id="resize" class="bigCharts">
         <div id="chart_header" class="<?= HEADER_CLASS ?>">
-            <h2><?= getTxt("chart_years_view") . "&nbsp;" . min($myKeys) . " - " . max($myKeys); ?></h2>
+            <h2><?= h(getTxt("chart_years_view")) . $yearRangeLabel; ?></h2>
         </div>
-        <div id="total_chart"
-             style="width:100%;background-color: <?= $colors['color_chartbackground'] ?>; height: <?= BIG_CHART_HIGHT ?>px; <?= $corners; ?>">
+        <div id="total_chart" class="detail-chart-container"
+             style="background-color: <?= $colors['color_chartbackground'] ?>;">
             <canvas id="total_chart_canvas"></canvas>
         </div>
+    </div>
+
+    <div id="footer_index">
         <?php include_once ROOT_DIR . "/inc/footer.php"; ?>
     </div>
     <br>

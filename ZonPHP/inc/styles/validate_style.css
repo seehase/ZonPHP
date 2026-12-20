@@ -73,6 +73,7 @@ table {
     border: 0;
     width: 934px;
     box-shadow: 1px 2px 3px #ccc;
+    font-size: 8pt;
 }
 
 .center table {
@@ -125,47 +126,4 @@ h2 {
 
 .v i {
     color: #999;
-}
-
-#nav, #nav ul {
-    padding: 0;
-    margin: 0;
-    list-style: none;
-}
-
-#nav ul {
-    margin: -1em 0 0 5em;
-    position: absolute;
-    left: -1000px;
-    background: #EFEFEF;
-    border: 1px solid #C00000;
-    width: 160px;
-}
-
-#nav li:hover ul, #nav li.ie_does_hover ul {
-    left: auto;
-    background-position: 0 0;
-    z-index: 1;
-}
-
-#nav a {
-    display: block;
-}
-
-#container1 {
-    margin-left: 10px;
-    width: 160px;
-}
-
-/*noinspection CssUnknownTarget*/
-.flag {
-    display: inline-block;
-    width: 16px;
-    height: 11px;
-    margin-bottom: 0;
-    background: url('../inc/images/flags.png') no-repeat;
-}
-
-table {
-    font-size: 8pt;
 }

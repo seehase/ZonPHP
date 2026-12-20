@@ -10,14 +10,31 @@ include_once "version_info.php";
 include_once "common.php";  // include common library functions to be used everywhere
 
 $debugmode = false;
-error_reporting(E_ALL);          // place these two lines at the top of
-/// error_reporting (E_ALL & ~E_NOTICE & ~E_DEPRECATED);
-ini_set('display_errors', 1);    // the script you are debugging
+error_reporting(E_ALL);
+ini_set('display_errors', $debugmode ? '1' : '0');
+ini_set('log_errors', '1');
 
 /*********************************************************************
  * start session change $zonPHPSessionID when needed
  *********************************************************************/
 
+if (PHP_SAPI !== 'cli') {
+    if (!headers_sent()) {
+        header('X-Content-Type-Options: nosniff');
+        header('X-Frame-Options: SAMEORIGIN');
+    }
+    if (session_status() === PHP_SESSION_NONE) {
+        $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+            || (isset($_SERVER['SERVER_PORT']) && (int)$_SERVER['SERVER_PORT'] === 443);
+        session_set_cookie_params(array(
+            'lifetime' => 0,
+            'path'     => '/',
+            'secure'   => $isHttps,
+            'httponly' => true,
+            'samesite' => 'Lax',
+        ));
+    }
+}
 session_name($zonPHPSessionID);
 session_start();
 
@@ -96,7 +113,7 @@ const TIME_OFFSET = 7200;  // offest in seconds e.g. 2h
 
 const NODATE = "2000-01-01";
 const BIG_CHART_HIGHT = 500;
-const HEADER_CLASS = 'jqx-window-header jqx-window-header-zonphp jqx-widget-header jqx-widget-header-zonphp jqx-disableselect jqx-disableselect-zonphp jqx-rc-t jqx-rc-t-zonphp';
+const HEADER_CLASS = 'jqx-window-header jqx-window-header-zonphp jqx-widget-header jqx-widget-header-zonphp jqx-disableselect jqx-disableselect-zonphp';
 const WINDOW_STYLE_CHART = 'padding: 0px; background-color: inherit; border: 2px; border-color: #000; margin: 0px 0px 0px 0px;border-width: 1px; border-style: solid; border-radius: 10px; width:100%; height:400px';
 const WINDOW_STYLE = 'padding: 0px; border: 2px; border-color: #000; margin: 3px; border-width: 1px; border-style: solid; border-radius: 10px; color:#000000;';
 

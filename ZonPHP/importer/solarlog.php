@@ -6,70 +6,104 @@ $coefficient = 1;
 $adag = array();
 $stringdelete = "";
 $string1 = "";
-$sql = "SELECT *
-	FROM " . TABLE_PREFIX . "_dag 
-	ORDER BY Datum_Dag DESC LIMIT 1";
-//echo $sql;
-$result = mysqli_query($con, $sql) or die("invullen gegevens solar ERROR: " . mysqli_error($con));
+$plantName = (string)($_SESSION['plant'] ?? '');
+$sql = "SELECT Datum_Dag FROM " . TABLE_PREFIX . "_dag WHERE Naam = ? ORDER BY Datum_Dag DESC LIMIT 1";
 $dateTime = STARTDATE;
-if (mysqli_num_rows($result) > 0) {
-    while ($row = mysqli_fetch_array($result)) {
-        $dateTime = $row['Datum_Dag'];
+$stmtLast = mysqli_prepare($con, $sql);
+if ($stmtLast !== false) {
+    mysqli_stmt_bind_param($stmtLast, "s", $plantName);
+    if (mysqli_stmt_execute($stmtLast)) {
+        $result = mysqli_stmt_get_result($stmtLast);
+        if ($result && mysqli_num_rows($result) > 0) {
+            $row = mysqli_fetch_array($result);
+            $dateTime = $row['Datum_Dag'];
+        }
     }
+    mysqli_stmt_close($stmtLast);
 }
 
-//echo $dateTime;	
-$directory = ROOT_DIR . "/" . $_SESSION['plant'] . '/';
+$directory = ROOT_DIR . "/" . basename($plantName) . '/';
 for ($tel = 0; $tel <= 60; $tel++) {
-    $num = (date("ymd", strtotime("+" . $tel . " day", strtotime($dateTime))));//echo $num."<br />";
+    $num = (date("ymd", strtotime("+" . $tel . " day", strtotime($dateTime))));
     if (file_exists($directory . "min" . $num . '.csv')) {
-        //echo $directory.$num.$stHVL_suo.'.suo<br />';
         $adag[] = $directory . "min" . $num . '.csv';
     }
 }
 
 foreach ($adag as $v) {
     $teller = 1;
-    $teller2 = 1;
-    $string = "insert into " . TABLE_PREFIX . "_dag(IndexDag,Datum_Dag,Geg_Dag,kWh_Dag,Naam)values";
-    $file = fopen($v, "r") or die ("Kan " . $v . " niet openen");
+    $dagRows = array();
+    $maandDate = null;
+    $maandKwh = 0.0;
+    $file = fopen($v, "r");
+    if ($file === false) {
+        error_log("solarlog.php: cannot open $v");
+        continue;
+    }
     while (!feof($file)) {
         $geg_solar = fgets($file, 1024);
+        if ($geg_solar === false) {
+            break;
+        }
         $geg_solar = trim($geg_solar);
-        if ($teller > 1) {
-            if (!empty($geg_solar)) {
-                $alist = array();
-                $alist = explode(";", $geg_solar);
+        if ($teller > 1 && !empty($geg_solar)) {
+            $alist = explode(";", $geg_solar);
+            if (count($alist) >= 5) {
                 $Datum = $alist[0];
                 $Uhrzeit = $alist[1];
-                //list($Datum,$Uhrzeit,$WR,$Pac,$DaySum,$Status,$Error,$Pdc1,$Udc,$Uac)=explode(";",$geg_solar);
                 $oDatumTijd = omzetdatum($Datum . " " . $Uhrzeit);
                 $odatum = explode(" ", $oDatumTijd);
-                if ((strtotime($oDatumTijd) > strtotime($dateTime)) and ($oDatumTijd != "geen datumtijd")) {
-                    $Pac = $alist[3];
-                    $DaySum = $alist[4];
-                    $DaySum = $DaySum * $coefficient;
-                    if ($teller2 == 1) {
-                        $string .= "('" . $oDatumTijd . $_SESSION['plant'] . "','" . $oDatumTijd . "'," . $Pac . "," . ($DaySum / 1000) . ",'" . $_SESSION['plant'] . "')";
-                        $string1 = "insert into " . TABLE_PREFIX . "_maand (IndexMaand,Datum_Maand,Geg_Maand,Naam)values('" . $odatum[0] . $_SESSION['plant'] . "','" . $odatum[0] . "'," . ($DaySum / 1000) . ",'" . $_SESSION['plant'] . "')";
-                        $stringdelete = "DELETE FROM " . TABLE_PREFIX . "_maand WHERE Datum_Maand='" . $odatum[0] . "'";
-                        $teller2 = 0;
-                    } else {
-                        $string .= ",('" . $oDatumTijd . $_SESSION['plant'] . "','" . $oDatumTijd . "'," . $Pac . "," . ($DaySum / 1000) . ",'" . $_SESSION['plant'] . "')";
+                if ((strtotime($oDatumTijd) > strtotime($dateTime)) && ($oDatumTijd != "geen datumtijd")) {
+                    $Pac = (float)$alist[3];
+                    $DaySum = (float)$alist[4] * $coefficient;
+                    $kwhVal = $DaySum / 1000.0;
+                    if ($maandDate === null) {
+                        $maandDate = $odatum[0];
+                        $maandKwh = $kwhVal;
                     }
+                    $dagRows[] = array(
+                        'id'   => $oDatumTijd . $plantName,
+                        'ts'   => $oDatumTijd,
+                        'pac'  => $Pac,
+                        'kwh'  => $kwhVal,
+                    );
                 }
             }
         }
         $teller++;
     }
     fclose($file);
-    if ($teller2 == 0) {
-        //echo "<br />";echo $stringdelete;
-        //echo "<br />";echo $string;
-        //echo "<br />";echo $string1;
-        mysqli_query($con, $stringdelete) or die ('SQL Error stringdelete:' . mysqli_error($con));
-        mysqli_query($con, $string) or die ('SQL Error string:' . mysqli_error($con));
-        mysqli_query($con, $string1) or die ('SQL Error string1:' . mysqli_error($con));
+
+    if (count($dagRows) > 0 && $maandDate !== null) {
+        $stmtDel = mysqli_prepare($con, "DELETE FROM " . TABLE_PREFIX . "_maand WHERE Naam = ? AND Datum_Maand = ?");
+        if ($stmtDel !== false) {
+            mysqli_stmt_bind_param($stmtDel, "ss", $plantName, $maandDate);
+            if (!mysqli_stmt_execute($stmtDel)) {
+                error_log("solarlog.php maand delete failed: " . mysqli_stmt_error($stmtDel));
+            }
+            mysqli_stmt_close($stmtDel);
+        }
+
+        $stmtDag = mysqli_prepare($con, "INSERT IGNORE INTO " . TABLE_PREFIX . "_dag (IndexDag, Datum_Dag, Geg_Dag, kWh_Dag, Naam) VALUES (?, ?, ?, ?, ?)");
+        if ($stmtDag !== false) {
+            foreach ($dagRows as $dr) {
+                mysqli_stmt_bind_param($stmtDag, "ssdds", $dr['id'], $dr['ts'], $dr['pac'], $dr['kwh'], $plantName);
+                if (!mysqli_stmt_execute($stmtDag)) {
+                    error_log("solarlog.php dag insert failed: " . mysqli_stmt_error($stmtDag));
+                }
+            }
+            mysqli_stmt_close($stmtDag);
+        }
+
+        $maandId = $maandDate . $plantName;
+        $stmtMaand = mysqli_prepare($con, "INSERT INTO " . TABLE_PREFIX . "_maand (IndexMaand, Datum_Maand, Geg_Maand, Naam) VALUES (?, ?, ?, ?)");
+        if ($stmtMaand !== false) {
+            mysqli_stmt_bind_param($stmtMaand, "ssds", $maandId, $maandDate, $maandKwh, $plantName);
+            if (!mysqli_stmt_execute($stmtMaand)) {
+                error_log("solarlog.php maand insert failed: " . mysqli_stmt_error($stmtMaand));
+            }
+            mysqli_stmt_close($stmtMaand);
+        }
     }
 }
 
@@ -77,46 +111,57 @@ foreach ($adag as $v) {
  * maak months.js bestand aan
  * ****************************************************************************
  */
-$sql = "SELECT MAX(Datum_Maand) AS maxi,SUM(Geg_Maand) AS som
+$sql = "SELECT MAX(Datum_Maand) AS maxi, SUM(Geg_Maand) AS som
 	FROM " . TABLE_PREFIX . "_maand
-	WHERE Naam='" . $_SESSION['plant'] . "'
-	GROUP BY DATE_FORMAT(Datum_Maand,'%y-%m')
+	WHERE Naam = ?
+	GROUP BY DATE_FORMAT(Datum_Maand, '%y-%m')
 	ORDER BY 1 DESC";
-$result = mysqli_query($con, $sql) or die("Query failed. ERROR: " . mysqli_error($con));
-if (mysqli_num_rows($result) == 0) {
-    $dateTime = "Leeg";
-} else {
-    $fp = fopen($directory . 'months.js', "w+");
-    while ($row = mysqli_fetch_array($result)) {
-        $datfile = date("d.m.y", strtotime($row['maxi']));
-        $dateTime = 'mo[mx++]="' . $datfile . "|" . floor($row['som'] * 1000) . '"';//echo $dateTime; //datum omzetten
-        //$fp = fopen('months1.js',"r+");
-        fwrite($fp, $dateTime . "\r\n");
+$stmtMonths = mysqli_prepare($con, $sql);
+if ($stmtMonths !== false) {
+    mysqli_stmt_bind_param($stmtMonths, "s", $plantName);
+    if (mysqli_stmt_execute($stmtMonths)) {
+        $result = mysqli_stmt_get_result($stmtMonths);
+        if ($result && mysqli_num_rows($result) > 0) {
+            $fp = @fopen($directory . 'months.js', "w+");
+            if ($fp !== false) {
+                while ($row = mysqli_fetch_array($result)) {
+                    $datfile = date("d.m.y", strtotime($row['maxi']));
+                    $dateTime = 'mo[mx++]="' . $datfile . "|" . floor($row['som'] * 1000) . '"';
+                    fwrite($fp, $dateTime . "\r\n");
+                }
+                fclose($fp);
+            }
+        }
     }
-    fclose($fp);
+    mysqli_stmt_close($stmtMonths);
 }
 
 /******************************************************************************
  * maak days_hist.js bestand aan
  * ****************************************************************************
  */
-$sql = "SELECT *
+$sql = "SELECT Datum_Maand, Geg_Maand
 	FROM " . TABLE_PREFIX . "_maand
-	WHERE Naam='" . $_SESSION['plant'] . "'
+	WHERE Naam = ?
 	ORDER BY Datum_Maand DESC";
-$result = mysqli_query($con, $sql) or die("Query failed. ERROR: " . mysqli_error($con));
-if (mysqli_num_rows($result) == 0) {
-    $dateTime = "Leeg";
-} else {
-    $fp = fopen($directory . 'days_hist.js', "w+");
-    while ($row = mysqli_fetch_array($result)) {
-        $datfile = date("d.m.y", strtotime($row['Datum_Maand']));
-        //echo $datfile."<br />";
-        $dateTime = 'da[dx++]="' . $datfile . "|" . floor($row['Geg_Maand'] * 1000) . ';1000"';//echo $dateTime; //datum omzetten
-        //$fp = fopen('months1.js',"r+");
-        fwrite($fp, $dateTime . "\r\n");
+$stmtDays = mysqli_prepare($con, $sql);
+if ($stmtDays !== false) {
+    mysqli_stmt_bind_param($stmtDays, "s", $plantName);
+    if (mysqli_stmt_execute($stmtDays)) {
+        $result = mysqli_stmt_get_result($stmtDays);
+        if ($result && mysqli_num_rows($result) > 0) {
+            $fp = @fopen($directory . 'days_hist.js', "w+");
+            if ($fp !== false) {
+                while ($row = mysqli_fetch_array($result)) {
+                    $datfile = date("d.m.y", strtotime($row['Datum_Maand']));
+                    $dateTime = 'da[dx++]="' . $datfile . "|" . floor($row['Geg_Maand'] * 1000) . ';1000"';
+                    fwrite($fp, $dateTime . "\r\n");
+                }
+                fclose($fp);
+            }
+        }
     }
-    fclose($fp);
+    mysqli_stmt_close($stmtDays);
 }
 
 function omzetdatum($date): string

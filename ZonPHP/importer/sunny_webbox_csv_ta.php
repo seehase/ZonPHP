@@ -49,12 +49,12 @@ function mapLinesToDBValues(array $lines, string $name, $lastImportDate, $import
                     $totalkWhColumn = 1;
                 }
 
-                if (count($lineValues) < $CurrentWattColumn) {
+                if (count($lineValues) <= $CurrentWattColumn || count($lineValues) <= $totalkWhColumn) {
                     continue;
                 }
                 $totalkWhCounterFromLine = $lineValues[$totalkWhColumn];
 
-                if ($totalkWhCounterFromLine == null && strlen($totalkWhCounterFromLine) == 0) {
+                if ($totalkWhCounterFromLine === null || strlen(trim((string)$totalkWhCounterFromLine)) === 0) {
                     continue;
                 }
                 $currentkWhCounter = str_replace(',', '.', $totalkWhCounterFromLine);

@@ -62,9 +62,9 @@ if (isset($_POST['action']) && ($_POST['action'] == "debugEnabled")) {
                         src="inc/images/de.svg" alt="de" width="16" height="11"></a>
             <hr>
             <br>
-            <h2> <?= getTxt("paths") ?> </h2>
+            <h2> <?= h(getTxt("paths")) ?> </h2>
             <pre>
- HTML_PATH: <?= HTML_PATH ?> <br> ROOT_DIR: <?= ROOT_DIR ?> <br> DOCUMENT_ROOT: <?= $_SERVER['DOCUMENT_ROOT'] ?>
+ HTML_PATH: <?= h(HTML_PATH) ?> <br> ROOT_DIR: <?= h(ROOT_DIR) ?> <br> DOCUMENT_ROOT: <?= h($_SERVER['DOCUMENT_ROOT'] ?? '') ?>
             </pre>
             <hr>
             <br>
@@ -72,7 +72,7 @@ if (isset($_POST['action']) && ($_POST['action'] == "debugEnabled")) {
             <pre>
                 <?php
                 foreach ($_SESSION['params']['check']['ERROR'] as $msg) {
-                    echo "<p> $msg </p><br>";
+                    echo "<p> " . h($msg) . " </p><br>";
                 }
                 ?>
             </pre>
@@ -80,14 +80,14 @@ if (isset($_POST['action']) && ($_POST['action'] == "debugEnabled")) {
             <pre>
                 <?php
                 foreach ($_SESSION['params']['check']['WARN'] as $msg) {
-                    echo "<p> $msg </p><br>";
+                    echo "<p> " . h($msg) . " </p><br>";
                 }
                 ?>
             </pre>
             <h2> INFO </h2>
             <pre>
             <?php foreach ($_SESSION['params']['check']['INFO'] as $msg) {
-                echo "<p> $msg </p><br>";
+                echo "<p> " . h($msg) . " </p><br>";
             }
             ?>
             </pre>
@@ -103,7 +103,7 @@ if (isset($_POST['action']) && ($_POST['action'] == "debugEnabled")) {
                 if (isset($_SESSION['debugMessages'])) {
                     echo "<pre><br>";
                     foreach ($_SESSION['debugMessages'] as $msg) {
-                        echo "<p> $msg </p><br>";
+                        echo "<p> " . h($msg) . " </p><br>";
                     }
                     echo "</pre>";
                 }
@@ -116,7 +116,7 @@ if (isset($_POST['action']) && ($_POST['action'] == "debugEnabled")) {
 
                 echo '<div id="parameters" class="collapse">';
                 echo "<pre>";
-                print_r($copyOfParam);
+                echo h(print_r($copyOfParam, true));
                 echo "</pre>";
                 echo "</div> 
                 ";
@@ -126,7 +126,7 @@ if (isset($_POST['action']) && ($_POST['action'] == "debugEnabled")) {
 
                 if (isset($_SESSION['dbMessages'])) {
                     foreach ($_SESSION['dbMessages'] as $msg) {
-                        echo "<p> $msg </p><br>";
+                        echo "<p> " . h($msg) . " </p><br>";
                     }
                 }
                 echo "</pre>";
