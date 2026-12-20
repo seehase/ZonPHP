@@ -105,11 +105,17 @@ description = "Inverter + Powermeter"
 uri = image1.jpg
 link =
 newtab = false
+scale = ratio
 ```
 
 - `uri`: Either a filename inside `ZonPHP/images/` (e.g., `image1.jpg`) or a full `https://...` image URL.
 - `link`: Optional URL opened when clicking the image (if empty, clicking opens a full-size modal preview).
 - `newtab`: Set `true` to open `link` in a new browser tab.
+- `scale`: Optional image scaling mode (default `ratio` if omitted):
+  - `ratio` (or `true`): Scales the image up or down to fit the card while preserving its aspect ratio.
+  - `full` (or `cover`): Fills the entire card area while preserving aspect ratio (crops overflow).
+  - `stretch`: Stretches the image to fill the exact card width and height.
+  - `none` (or `false`): Keeps the image's original size without upscaling (still constrained to fit inside the card).
 
 ---
 

@@ -4,6 +4,9 @@ on:
     branches:
       - master
 
+permissions:
+  contents: write
+
 jobs:
   release:
     runs-on: ubuntu-latest
@@ -13,22 +16,38 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: fetch version Label
+      - name: Fetch Version Label
         run: |
-          echo The PR was merged
-          git checkout master
-          HEAD_VERSION=$( grep '$version = ' ZonPHP/inc/version_info.php | cut -d '"' -f 2  )
-          echo "DIST_VERSION=${HEAD_VERSION}" >> $GITHUB_ENV     
-          echo New label: $HEAD_VERSION
+          HEAD_VERSION=$(grep '$version = ' ZonPHP/inc/version_info.php | cut -d '"' -f 2)
+          echo "DIST_VERSION=${HEAD_VERSION}" >> "$GITHUB_ENV"
+          echo "Detected version: ${HEAD_VERSION}"
 
       - name: Create Tag
-        uses: actions/github-script@v6
+        uses: actions/github-script@v7
         with:
           script: |
-            const {DIST_VERSION} = process.env          
-            github.rest.git.createRef({
+            const { DIST_VERSION } = process.env;
+            if (!DIST_VERSION) {
+              core.setFailed('Could not extract version from ZonPHP/inc/version_info.php');
+              return;
+            }
+            const ref = `refs/tags/${DIST_VERSION}`;
+            try {
+              await github.rest.git.getRef({
                 owner: context.repo.owner,
                 repo: context.repo.repo,
-                ref: `refs/tags/${DIST_VERSION}`,
+                ref: `tags/${DIST_VERSION}`
+              });
+              core.info(`Tag ${DIST_VERSION} already exists — skipping.`);
+            } catch (err) {
+              if (err.status !== 404) {
+                throw err;
+              }
+              await github.rest.git.createRef({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                ref,
                 sha: context.sha
-            })   
+              });
+              core.info(`Created tag ${DIST_VERSION} at ${context.sha}`);
+            }

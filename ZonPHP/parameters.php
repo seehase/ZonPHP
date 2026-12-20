@@ -189,6 +189,11 @@ description = "Sample description<br>Panels: 5040Wq = 21*Trina TSM-240 PC05 Poly
 #      or external URL e.g. "https://upload.wikimedia.org/wikipedia/commons/7/71/Sun_Earth_Comparison.png"
 # link = "https://..." (optional link to open link when clicking on the image)
 # newtab = true|false (optional, if true the link is opened in a new tab, default is false)
+# scale = ratio|full|stretch|none|true|false (optional, default is ratio)
+#   ratio / true  -> scale image to fit card while keeping aspect ratio (default)
+#   full          -> fill entire card while keeping aspect ratio (crops overflow)
+#   stretch       -> stretch image to exact card width and height
+#   none / false  -> keep original image size without upscaling (still bounded by card)
 #
 #######################################################################################################################
 
@@ -198,6 +203,7 @@ description = "Inverter + Powermeter"
 uri = image1.jpg
 link =
 newtab =
+scale = ratio
 
 [image2]
 title = internet
@@ -205,3 +211,4 @@ description = "source: wikipedia"
 uri = "https://upload.wikimedia.org/wikipedia/commons/7/71/Sun_Earth_Comparison.png"
 link =
 newtab =
+scale = ratio

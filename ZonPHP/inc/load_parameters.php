@@ -371,6 +371,23 @@ function vadidateImages(&$params): void
             } else {
                 $image['newtab'] = $params[$imageSection]['newtab'];
             }
+            if (!array_key_exists('scale', $params[$imageSection])) {
+                $image['scale'] = 'ratio';
+            } else {
+                $rawScale = strtolower(trim((string)$params[$imageSection]['scale']));
+                if ($rawScale === '' || $rawScale === '0' || $rawScale === 'false' || $rawScale === 'none' || $rawScale === 'off') {
+                    $image['scale'] = 'none';
+                } elseif ($rawScale === '1' || $rawScale === 'true' || $rawScale === 'ratio' || $rawScale === 'contain' || $rawScale === 'on') {
+                    $image['scale'] = 'ratio';
+                } elseif ($rawScale === 'full' || $rawScale === 'cover') {
+                    $image['scale'] = 'full';
+                } elseif ($rawScale === 'stretch' || $rawScale === 'fill') {
+                    $image['scale'] = 'stretch';
+                } else {
+                    addCheckMessage("INFO", "['" . $imageSection . "']['scale'] unknown value '$rawScale', setting default 'ratio'");
+                    $image['scale'] = 'ratio';
+                }
+            }
             $images[] = $image;
         }
         $params['images'] = $images;

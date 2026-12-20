@@ -317,8 +317,11 @@ function load_charts() {
             const imgWrap = document.createElement("div");
             imgWrap.className = "card-image-wrap";
 
+            const allowedScales = ["ratio", "full", "stretch", "none"];
+            const scaleMode = allowedScales.includes(imgCfg["scale"]) ? imgCfg["scale"] : "ratio";
+
             const imgEl = document.createElement("img");
-            imgEl.className = "index-image";
+            imgEl.className = "index-image scale-" + scaleMode;
             imgEl.id = imgId;
             imgEl.src = uri;
             imgEl.alt = imgCfg["title"] || "";
@@ -326,6 +329,7 @@ function load_charts() {
             const rawLink = String(imgCfg["link"] || "").trim();
             if (isSafeHttpUrl(rawLink)) {
                 const linkEl = document.createElement("a");
+                linkEl.className = "card-image-link";
                 linkEl.href = rawLink;
                 if (imgCfg["newtab"]) {
                     linkEl.target = "_blank";
