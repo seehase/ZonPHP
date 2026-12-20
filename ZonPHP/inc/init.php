@@ -96,7 +96,7 @@ const TIME_OFFSET = 7200;  // offest in seconds e.g. 2h
 
 const NODATE = "2000-01-01";
 const BIG_CHART_HIGHT = 500;
-const HEADER_CLASS = 'jqx-window-header jqx-window-header-zonphp jqx-widget-header jqx-widget-header-zonphp jqx-disableselect jqx-disableselect-zonphp jqx-rc-t jqx-rc-t-zonphp';
+const HEADER_CLASS = 'jqx-window-header jqx-window-header-zonphp jqx-widget-header jqx-widget-header-zonphp jqx-disableselect jqx-disableselect-zonphp';
 const WINDOW_STYLE_CHART = 'padding: 0px; background-color: inherit; border: 2px; border-color: #000; margin: 0px 0px 0px 0px;border-width: 1px; border-style: solid; border-radius: 10px; width:100%; height:400px';
 const WINDOW_STYLE = 'padding: 0px; border: 2px; border-color: #000; margin: 3px; border-width: 1px; border-style: solid; border-radius: 10px; color:#000000;';
 

@@ -178,6 +178,24 @@ function vadidateLayout(&$params): void
             }
         }
     }
+
+    if (!isset($params['cardMinWidth']) || !is_numeric($params['cardMinWidth'])) {
+        $params['cardMinWidth'] = 500;
+    } else {
+        $params['cardMinWidth'] = max(280, min(1200, intval($params['cardMinWidth'])));
+    }
+
+    if (!isset($params['cardHeight']) || !is_numeric($params['cardHeight'])) {
+        $params['cardHeight'] = 400;
+    } else {
+        $params['cardHeight'] = max(240, min(800, intval($params['cardHeight'])));
+    }
+
+    if (!isset($params['cardMaxColumns']) || !is_numeric($params['cardMaxColumns'])) {
+        $params['cardMaxColumns'] = 0;
+    } else {
+        $params['cardMaxColumns'] = max(0, min(8, intval($params['cardMaxColumns'])));
+    }
 }
 
 function vadidateDatabse(&$params): void

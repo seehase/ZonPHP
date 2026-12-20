@@ -5,6 +5,7 @@ global $params, $colors;
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="keywords" content="ZonPHP,Sonne,Zon,sun PV, Photovoltaik, Datenlogger, SMA, Solar, Analyse">
     <meta name="description" content="PV Anlagen Monitoring">
     <meta name="author" content="seehase">
@@ -52,13 +53,31 @@ global $params, $colors;
 
     <!-- jqwidgets -->
     <link type="text/css" rel="stylesheet" href="https://jqwidgets.com/public/jqwidgets/styles/jqx.base.css">
-    <link type="text/css" rel="stylesheet" href="<?= HTML_PATH ?>inc/styles/jqx.zonphp.css">
+    <link type="text/css" rel="stylesheet" href="<?= HTML_PATH ?>inc/styles/jqx.zonphp.css?v=<?= filemtime(ROOT_DIR . '/inc/styles/jqx.zonphp.css') ?>">
 
     <!-- read default styles (static) -->
-    <link rel="stylesheet" type="text/css" href="<?= HTML_PATH ?>inc/styles/style.css">
+    <link rel="stylesheet" type="text/css" href="<?= HTML_PATH ?>inc/styles/style.css?v=<?= filemtime(ROOT_DIR . '/inc/styles/style.css') ?>">
 
     <!-- override dynamic with parameter -->
+    <?php
+    $cardMinWidth = isset($params['cardMinWidth']) ? max(280, min(1200, (int)$params['cardMinWidth'])) : 500;
+    $cardHeight = isset($params['cardHeight']) ? max(240, min(800, (int)$params['cardHeight'])) : 400;
+    $cardMaxColumns = isset($params['cardMaxColumns']) ? max(0, min(8, (int)$params['cardMaxColumns'])) : 0;
+    ?>
     <style>
+        :root {
+            --zp-card-min-width: <?= $cardMinWidth ?>px;
+            --zp-card-height: <?= $cardHeight ?>px;
+            --zp-grid-gap: 12px;
+        }
+        <?php if ($cardMaxColumns > 0): ?>
+
+        .grid {
+            --zp-card-track-min: max(var(--zp-card-min-width), calc((100% - <?= $cardMaxColumns - 1 ?> * var(--zp-grid-gap) - 1px) / <?= $cardMaxColumns ?>));
+            grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--zp-card-track-min)), 1fr));
+        }
+        <?php endif; ?>
+
         .jqx-widget-header-zonphp {
             color: <?= $colors['color_windowfont'] ?>;
             border-color: #ffffff;
@@ -75,6 +94,10 @@ global $params, $colors;
 
         html, body {
             background-color: <?= $colors['color_background_body'] ?>;
+        }
+
+        .grid .card {
+            background-color: <?= $colors['color_chartbackground'] ?>;
         }
 
         #headerinverter, .dropdown-toggle {
@@ -94,7 +117,7 @@ global $params, $colors;
     </style>
     <script>
         $(document).ready(function () {
-            $("#resize").resizable({autoHide: true});
+            $("#resize").resizable({autoHide: true, handles: "s"});
         });
     </script>
 

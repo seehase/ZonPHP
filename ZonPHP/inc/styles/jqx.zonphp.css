@@ -1,18 +1,28 @@
 .jqx-window-header-zonphp {
-    border-top-left-radius: 0;
-    border-top-right-radius: 0;
-    padding: 6px 5px 4px;
-    height: 45px;
+    border: none !important;
+    border-radius: 0;
+    padding: 8px 14px;
+    min-height: 44px;
+    height: auto;
     display: flex;
     align-items: center;
     justify-content: center;
+    box-sizing: border-box;
 }
 
 .jqx-window-header-index-zonphp {
-    border-top-left-radius: 7px;
-    border-top-right-radius: 7px;
-    height: 18px;
-    padding-top: 6px;
+    border: none !important;
+    border-radius: 0;
+    height: auto;
+    min-height: 32px;
+    padding: 6px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.3;
+    box-sizing: border-box;
 }
 
 .jqx-widget-header-zonphp {

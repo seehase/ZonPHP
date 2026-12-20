@@ -8,7 +8,7 @@ if ($params['debugMenu'] == "never") {
 }
 
 ?>
-<nav class="navbar navbar-expand-sm" style="background-color: <?= $colors['color_menubackground'] ?>;">
+<nav class="navbar navbar-expand" style="background-color: <?= $colors['color_menubackground'] ?>;">
     <div class="container-fluid">
         <div class="collapse navbar-collapse" id="navbarSupportedContent">
             <div class="nav-item dropdown">
@@ -51,8 +51,8 @@ if ($params['debugMenu'] == "never") {
                 </ul>
 
             </div>
-            <span class="navbar-nav me-auto mb-2 mb-lg-0">
-                &nbsp;&nbsp;<a id="headerinverter" href="<?= HTML_PATH ?>">  <?= $params['farm']['name'] ?> </a>
+            <span class="navbar-nav me-auto mb-0 navbar-title-wrap">
+                <a id="headerinverter" href="<?= HTML_PATH ?>"><?= $params['farm']['name'] ?></a>
             </span>
 
             <div class="nav-item dropdown">
