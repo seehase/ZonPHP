@@ -45,7 +45,6 @@ $corners = 'border-bottom-left-radius: 0px !important; border-bottom-right-radiu
             </div>
             <script>
                 $(document).ready(function () {
-                    $('.selectpicker').selectpicker('toggle');
                     updateCheckedYears();
                     updateCheckedMonths();
                 });
