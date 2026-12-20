@@ -63,12 +63,56 @@ global $params, $colors;
     $cardMinWidth = isset($params['cardMinWidth']) ? max(280, min(1200, (int)$params['cardMinWidth'])) : 500;
     $cardHeight = isset($params['cardHeight']) ? max(240, min(800, (int)$params['cardHeight'])) : 400;
     $cardMaxColumns = isset($params['cardMaxColumns']) ? max(0, min(8, (int)$params['cardMaxColumns'])) : 0;
+
+    $parseHexRgb = function ($hex) {
+        $hex = ltrim(trim((string)$hex), '#');
+        if (strlen($hex) === 3 && ctype_xdigit($hex)) {
+            $hex = $hex[0] . $hex[0] . $hex[1] . $hex[1] . $hex[2] . $hex[2];
+        }
+        if (strlen($hex) !== 6 || !ctype_xdigit($hex)) {
+            return null;
+        }
+        return array(
+            hexdec(substr($hex, 0, 2)),
+            hexdec(substr($hex, 2, 2)),
+            hexdec(substr($hex, 4, 2)),
+        );
+    };
+
+    $accentCandidates = array(
+        $colors['color_button_background'] ?? '',
+        $colors['color_text_link2'] ?? '',
+        '#286090',
+    );
+    $menuAccentHex = '#286090';
+    $menuAccentRgb = array(40, 96, 144);
+    foreach ($accentCandidates as $candidate) {
+        $rgb = $parseHexRgb($candidate);
+        if ($rgb !== null) {
+            $brightness = ($rgb[0] * 299 + $rgb[1] * 587 + $rgb[2] * 114) / 1000;
+            if ($brightness < 190) {
+                $menuAccentHex = sprintf('#%02x%02x%02x', $rgb[0], $rgb[1], $rgb[2]);
+                $menuAccentRgb = $rgb;
+                break;
+            }
+        }
+    }
+    $menuAccentRgbCss = implode(', ', $menuAccentRgb);
     ?>
     <style>
         :root {
             --zp-card-min-width: <?= $cardMinWidth ?>px;
             --zp-card-height: <?= $cardHeight ?>px;
-            --zp-grid-gap: 12px;
+            --zp-grid-gap: 14px;
+            --zp-header-height: 78px;
+            --zp-bg-body: <?= $colors['color_background_body'] ?>;
+            --zp-menu-bg: <?= $colors['color_menubackground'] ?>;
+            --zp-menu-font: <?= $colors['color_menufont'] ?>;
+            --zp-menu-accent: <?= $menuAccentHex ?>;
+            --zp-menu-accent-muted: rgba(<?= $menuAccentRgbCss ?>, 0.45);
+            --zp-menu-hover-bg: rgba(<?= $menuAccentRgbCss ?>, 0.10);
+            --zp-menu-active-bg: rgba(<?= $menuAccentRgbCss ?>, 0.16);
+            --zp-menu-active-hover-bg: rgba(<?= $menuAccentRgbCss ?>, 0.22);
         }
         <?php if ($cardMaxColumns > 0): ?>
 
@@ -100,7 +144,7 @@ global $params, $colors;
             background-color: <?= $colors['color_chartbackground'] ?>;
         }
 
-        #headerinverter, .dropdown-toggle {
+        #headerinverter {
             color: <?= $colors['color_menufont'] ?>;
             font-size: 18px;
         }
@@ -115,9 +159,20 @@ global $params, $colors;
             color: <?= $colors['color_button_text'] ?>;
         }
     </style>
+    <script src="<?= HTML_PATH ?>inc/js/menu.js?v=<?= filemtime(ROOT_DIR . '/inc/js/menu.js') ?>"></script>
     <script>
         $(document).ready(function () {
             $("#resize").resizable({autoHide: true, handles: "s"});
+
+            function syncHeaderHeight() {
+                var header = document.getElementById("menu_header_index");
+                if (header) {
+                    document.documentElement.style.setProperty("--zp-header-height", header.offsetHeight + "px");
+                }
+            }
+
+            syncHeaderHeight();
+            $(window).on("resize", syncHeaderHeight);
         });
     </script>
 
