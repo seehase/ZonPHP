@@ -12,37 +12,48 @@ if (isset($_POST['action']) && ($_POST['action'] == "indexpage")) {
 
 // -----------------------------  get data from DB -----------------------------------------------------------------
 $datum = "";
-$inClause = "'" . implode("', '", PLANT_NAMES) . "'";
-// load sum per month for all years --------------------------------------------------------------------------------
-$sql = "SELECT SUM( Geg_Maand ) AS sum_month, year( Datum_Maand ) AS year, month( Datum_Maand ) AS month, naam, 
-            count( Datum_Maand ) AS tdag_maand
-        FROM " . TABLE_PREFIX . "_maand     
-        WHERE naam in ($inClause) 
-        GROUP BY year, month, naam";
-
-$result = mysqli_query($con, $sql) or die("Query failed. totaal " . mysqli_error($con));
+$activePlants = array_values(PLANT_NAMES);
 $sum_per_year = array();
 $total_sum_for_all_years = 0;
 
-if (mysqli_num_rows($result) == 0) {
-    $sum_per_year[date('Y-m-d', time())] = 0;
-} else {
-    while ($row = mysqli_fetch_array($result)) {
-        $inverter_name = $row['naam'];
-        if (!isset($sum_per_year[$row['year']])) {
-            $sum_per_year[$row['year']][$inverter_name] = 0;
-        }
-        if (!isset($sum_per_year[$row['year']][$inverter_name])) {
-            $sum_per_year[$row['year']][$inverter_name] = 0;
-        }
-        $sum_per_year[$row['year']][$inverter_name] += $row['sum_month'];
+if (count($activePlants) > 0) {
+    $placeholders = implode(',', array_fill(0, count($activePlants), '?'));
+    // load sum per month for all years --------------------------------------------------------------------------------
+    $sql = "SELECT SUM( Geg_Maand ) AS sum_month, YEAR( Datum_Maand ) AS year, MONTH( Datum_Maand ) AS month, naam,
+                COUNT( Datum_Maand ) AS tdag_maand
+            FROM " . TABLE_PREFIX . "_maand
+            WHERE naam IN ($placeholders)
+            GROUP BY year, month, naam
+            ORDER BY year ASC";
 
-        $days_per_month = cal_days_in_month(CAL_GREGORIAN, $row['month'], $row['year']);
+    $stmt = mysqli_prepare($con, $sql);
+    if ($stmt === false) {
+        error_log("years_chart.php prepare failed: " . mysqli_error($con));
+        die("Query failed.");
     }
+    $types = str_repeat('s', count($activePlants));
+    mysqli_stmt_bind_param($stmt, $types, ...$activePlants);
+    if (!mysqli_stmt_execute($stmt)) {
+        error_log("years_chart.php execute failed: " . mysqli_stmt_error($stmt));
+        mysqli_stmt_close($stmt);
+        die("Query failed.");
+    }
+    $result = mysqli_stmt_get_result($stmt);
 
-    foreach ($sum_per_year as $inverter_name => $val) {
-        $total_sum_for_all_years += array_sum($val);
+    if ($result && mysqli_num_rows($result) > 0) {
+        while ($row = mysqli_fetch_array($result)) {
+            $inverter_name = $row['naam'];
+            if (!isset($sum_per_year[$row['year']][$inverter_name])) {
+                $sum_per_year[$row['year']][$inverter_name] = 0;
+            }
+            $sum_per_year[$row['year']][$inverter_name] += $row['sum_month'];
+        }
+
+        foreach ($sum_per_year as $yearVal) {
+            $total_sum_for_all_years += array_sum($yearVal);
+        }
     }
+    mysqli_stmt_close($stmt);
 }
 
 ?>
@@ -68,21 +79,32 @@ foreach ($sum_per_year as $year => $yearSum) {
     $totalsumCumArray[$year] = 0.0;
 }
 
+// Determine peak year by combined yield across all active inverters
+$peakYearKey = null;
+$peakYearTotal = -1.0;
+$peakYearIndex = 0;
+$yearIdx = 0;
+foreach ($sum_per_year as $year => $yearSum) {
+    $yearIdx++;
+    $combinedTotal = is_array($yearSum) ? array_sum($yearSum) : 0.0;
+    if ($combinedTotal > $peakYearTotal) {
+        $peakYearTotal = $combinedTotal;
+        $peakYearKey = $year;
+        $peakYearIndex = $yearIdx;
+    }
+}
+$sumMaxYear = ($peakYearKey !== null && isset($sum_per_year[$peakYearKey])) ? $sum_per_year[$peakYearKey] : array();
+
 foreach (PLANT_NAMES as $inverter_name) {
     $inverterCounter++;
     $inverterExpected = $params[$inverter_name]['totalExpectedYield'];
     $dataSeriesString = "";
-    $maxIndex = 0;
+    $maxIndex = $peakYearIndex;
     $sumExpected += $inverterExpected;
     $cumSum = 0;
-    $idx = 0;
-    $sumMaxYear = max($sum_per_year);
     foreach ($sum_per_year as $year => $yearSum) {
-        if ($yearSum >= $sumMaxYear) {
-            $maxIndex = $idx + 1;
-        }
         $val = 0.0;
-        if (isset($yearSum[$inverter_name])) {
+        if (is_array($yearSum) && isset($yearSum[$inverter_name])) {
             $val = round($yearSum[$inverter_name], 2);
         }
         $formattedHref = sprintf("%s%02d-%02d-%04d", $myurl, 1, 1, $year);
@@ -90,14 +112,13 @@ foreach (PLANT_NAMES as $inverter_name) {
         $cumSum += $val;
         $cumData .= " { x: $year, y: $cumSum},";
         $totalsumCumArray[$year] = $totalsumCumArray[$year] + $cumSum;
-        $idx++;
     }
-    $inverterAverage = $cumSum / count($sum_per_year);
+    $inverterAverage = ($yearcount > 0) ? ($cumSum / $yearcount) : 0.0;
     $sumAverage += $inverterAverage;
 
     $dataZonPHP[$inverter_name]['totalValue'] = $cumSum;
     $dataZonPHP[$inverter_name]['peak'] = $params[$inverter_name]["capacity"];
-    $dataZonPHP[$inverter_name]['max'] = $sumMaxYear[$inverter_name];
+    $dataZonPHP[$inverter_name]['max'] = isset($sumMaxYear[$inverter_name]) ? $sumMaxYear[$inverter_name] : 0.0;
     $dataZonPHP[$inverter_name]['avg'] = $inverterAverage;
     $dataZonPHP[$inverter_name]['ref'] = $sumExpected;
 

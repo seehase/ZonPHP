@@ -19,10 +19,10 @@ include_once "../charts/ranking_chart.php";
 
     <div id="resize" class="bigCharts">
         <div id="chart_header" class="<?= HEADER_CLASS ?> has-controls">
-            <h2><?= getTxt("ranking"); ?></h2>
+            <h2><?= h(getTxt("ranking")); ?></h2>
             <div class="block2">
-                <button type="button" onclick="toggleText()" class="p-1 btn btn-zonphp" id="toggle"><?= getTxt($sort); ?></button>
-                <button type="button" onclick="myPrompt()" class="p-1 btn btn-zonphp" id="myPrompt"><?= getTxt("filter"); ?></button>
+                <button type="button" onclick="toggleText()" class="p-1 btn btn-zonphp" id="toggle"><?= h(getTxt($sort)); ?></button>
+                <button type="button" onclick="myPrompt()" class="p-1 btn btn-zonphp" id="myPrompt"><?= h(getTxt("filter")); ?></button>
             </div>
             <script>
                 $(document).ready(function () {
@@ -30,29 +30,30 @@ include_once "../charts/ranking_chart.php";
                     updateCheckedMonths();
                 });
 
-                let sort = "<?= $sort ?>";
+                let sort = <?= json_encode($sort, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+                const visibleInvertersParam = <?= json_encode($visibleInvertersJS, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
 
                 function myOK() {
-                    window.location.href = "?sort=" + sort +
-                        "&inverters=" + "<?= $visibleInvertersJS ?>" +
-                        "&months=" + getSelectedMonths() +
-                        "&years=" + getSelectedYears();
+                    window.location.href = "?sort=" + encodeURIComponent(sort) +
+                        "&inverters=" + encodeURIComponent(visibleInvertersParam) +
+                        "&months=" + encodeURIComponent(getSelectedMonths()) +
+                        "&years=" + encodeURIComponent(getSelectedYears());
                 }
 
                 function toggleText() {
                     let x = document.getElementById("toggle");
                     if (sort === "desc") {
-                        x.textContent = "<?= getTxt("asc"); ?>";
+                        x.textContent = <?= json_encode(getTxt("asc"), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
                         sort = "asc";
                     } else {
-                        x.textContent = "<?= getTxt("desc"); ?>";
+                        x.textContent = <?= json_encode(getTxt("desc"), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
                         sort = "desc";
                     }
 
-                    window.location.href = "?sort=" + sort +
-                        "&inverters=" + "<?= $visibleInvertersJS ?>" +
-                        "&months=" + getSelectedMonths() +
-                        "&years=" + getSelectedYears();
+                    window.location.href = "?sort=" + encodeURIComponent(sort) +
+                        "&inverters=" + encodeURIComponent(visibleInvertersParam) +
+                        "&months=" + encodeURIComponent(getSelectedMonths()) +
+                        "&years=" + encodeURIComponent(getSelectedYears());
                 }
             </script>
         </div><!--.chart_header-->
@@ -90,16 +91,18 @@ include_once "../charts/ranking_chart.php";
                     <td>
                         <?php
                         for ($k = 1; $k <= count($month_local); $k++) {
+                            $mLabel = h($month_local[$k]['MMMM']);
                             echo "<input type='checkbox' id='$k' name='months' value='$k'" . getIsCheckedString($k, $selectedMonths) . " onclick='updateCheckedMonths()'> ";
-                            echo "<label for='$k'>" . $month_local[$k]['MMMM'] . "</label><br>";
+                            echo "<label for='$k'>" . $mLabel . "</label><br>";
                         }
                         ?>
                     </td>
                     <td>
                         <?php
                         foreach ($years as $item) {
-                            echo "<input type='checkbox' id='$item' name='years' value='$item' " . getIsCheckedString($item, $selectedYears) . "  onclick='updateCheckedYears()'> ";
-                            echo "<label for='$item'> " . $item . "</label><br>";
+                            $safeYear = h($item);
+                            echo "<input type='checkbox' id='$safeYear' name='years' value='$safeYear' " . getIsCheckedString($item, $selectedYears) . "  onclick='updateCheckedYears()'> ";
+                            echo "<label for='$safeYear'> " . $safeYear . "</label><br>";
                         }
                         ?>
                     </td>

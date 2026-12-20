@@ -27,7 +27,11 @@ GROUP BY  naam, DATE_FORMAT( Datum_Maand,  '%y-%m' ), year
 ORDER BY maxi, naam ASC";
 
 $aTotaaljaar = array();
-$result = mysqli_query($con, $sql) or die("Query failed. alle_jaren: " . mysqli_error($con));
+$result = mysqli_query($con, $sql);
+if ($result === false) {
+    error_log("months_chart.php query failed: " . mysqli_error($con));
+    die("Query failed.");
+}
 $adatum[][] = 0;
 $aTotaaljaar[] = 0;
 $acdatum = array();
@@ -60,7 +64,11 @@ $sqlmax = "SELECT maand,jaar,som, Name FROM
     " FROM ( SELECT naam, maand, jaar, som FROM ( SELECT naam, month( Datum_Maand ) AS maand, year( Datum_Maand ) AS jaar, sum( Geg_Maand ) AS som FROM "
     . TABLE_PREFIX . "_maand GROUP BY naam, maand, jaar ) AS somqjoin ) AS maxqjoin GROUP BY naam,tmaand )AS maandelijks " .
     "ON (somquery.maand= maandelijks.tmaand AND maandelijks.maxgeg = somquery.som) ORDER BY Name, maand";
-$resultmax = mysqli_query($con, $sqlmax) or die("Query failed. ERROR: " . mysqli_error($con));
+$resultmax = mysqli_query($con, $sqlmax);
+if ($resultmax === false) {
+    error_log("months_chart.php max query failed: " . mysqli_error($con));
+    die("Query failed.");
+}
 
 for ($i = 1; $i <= 12; $i++) {
     $maxmaand[$i] = 0;
@@ -119,7 +127,7 @@ foreach (PLANT_NAMES as $idxPlants => $inverter_name) {
 
     // collect data for max bars
     for ($i = 1; $i <= 12; $i++) {
-        $cnt_per_month[$i] = 1;
+        $cnt_per_month[$i] = 0;
         if (!isset($maxPerMonth[$i][$inverter_name])) {
             $maxPerMonth[$i][$inverter_name] = 0;
         }
@@ -192,8 +200,10 @@ foreach (PLANT_NAMES as $idxPlants => $inverter_name) {
         if (!isset($totalAveragePerInverterMonth[$i])) {
             $totalAveragePerInverterMonth[$i] = 0;
         }
-        $averagePerInverterMonth[$inverter_name][$i] = $sumPerInverterMonth[$inverter_name][$i] / $cnt_per_month[$i];
-        $totalAveragePerInverterMonth[$i] += $sumPerInverterMonth[$inverter_name][$i] / $cnt_per_month[$i];
+        $monthSum = $sumPerInverterMonth[$inverter_name][$i] ?? 0;
+        $monthCnt = $cnt_per_month[$i] > 0 ? $cnt_per_month[$i] : 1;
+        $averagePerInverterMonth[$inverter_name][$i] = $monthSum / $monthCnt;
+        $totalAveragePerInverterMonth[$i] += $monthSum / $monthCnt;
     }
 
     $allDataSeriesString .= "{
@@ -407,7 +417,7 @@ if ($isIndexPage) {
                         },
                         subtitle: {
                             display: true,
-                            text: '<?= $subtitle ?>',
+                            text: <?= json_encode($subtitle, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>,
                             padding: {top: 5, left: 0, right: 0, bottom: 3},
                         },
                         crosshair: {

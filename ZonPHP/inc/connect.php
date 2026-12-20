@@ -47,16 +47,26 @@ if (isset($_SESSION['lastupdate']) && ($_SESSION['lastupdate'] + CACHE_TIMEOUT) 
 
     // get latest Version from github can cause error on some provider e.g.bplaced do not allow file_get_content
     if ($params['checkVersion']) {
-        $homepage = file_get_contents('https://raw.githubusercontent.com/seehase/ZonPHP/master/ZonPHP/inc/version_info.php');
-        $pos_start = strpos($homepage, '"v');
-        $pos_end = strpos($homepage, '";', $pos_start + 2);
-        if ($pos_start > 0) {
-            $github_version = substr($homepage, $pos_start + 1, $pos_end - $pos_start - 1);
+        $ctx = stream_context_create(array(
+            'http' => array(
+                'timeout' => 3,
+                'user_agent' => 'ZonPHP/' . $version,
+            ),
+        ));
+        $homepage = @file_get_contents('https://raw.githubusercontent.com/seehase/ZonPHP/master/ZonPHP/inc/version_info.php', false, $ctx);
+        if ($homepage !== false) {
+            $pos_start = strpos($homepage, '"v');
+            if ($pos_start !== false) {
+                $pos_end = strpos($homepage, '";', $pos_start + 2);
+                if ($pos_end !== false) {
+                    $github_version = substr($homepage, $pos_start + 1, $pos_end - $pos_start - 1);
+                }
+            }
         }
     }
     $_SESSION['github_version'] = $github_version;
 
-    if ($github_version > $version) {
+    if ($github_version !== 'unknown' && version_compare(ltrim($github_version, 'vV'), ltrim($version, 'vV'), '>')) {
         $new_version_label = " - new version " . $github_version;
     }
     $_SESSION['new_version_label'] = $new_version_label;
@@ -133,40 +143,44 @@ function checkOrCreateTables($con): void
 
     // Search for day table
     $result = mysqli_query($con, "SHOW TABLES LIKE '$tablename_dag'");
-    if ($result->num_rows != 1) {
+    if ($result === false || $result->num_rows != 1) {
         if (!mysqli_query($con, $sql_createDayTable)) {
-            addCheckMessage("ERROR", "Unable to create table'$tablename_dag'", true);
-            header('location:' . ROOT_DIR . '/validate.php' . mysqli_error($con));
+            error_log("Unable to create table $tablename_dag: " . mysqli_error($con));
+            addCheckMessage("ERROR", "Unable to create table '$tablename_dag'", true);
+            header('Location: ' . HTML_PATH . 'validate.php');
             die();
         }
     }
 
     // Search for month table
     $result = mysqli_query($con, "SHOW TABLES LIKE '$tablename_maand'");
-    if ($result->num_rows != 1) {
+    if ($result === false || $result->num_rows != 1) {
         if (!mysqli_query($con, $sql_createMonthTable)) {
-            addCheckMessage("ERROR", "Unable to create table'$tablename_maand'", true);
-            header('location:' . ROOT_DIR . '/validate.php' . mysqli_error($con));
+            error_log("Unable to create table $tablename_maand: " . mysqli_error($con));
+            addCheckMessage("ERROR", "Unable to create table '$tablename_maand'", true);
+            header('Location: ' . HTML_PATH . 'validate.php');
             die();
         }
     }
 
     // Check index day table
     $result = mysqli_query($con, "SHOW INDEX FROM $tablename_dag WHERE Key_name = 'IndexDay_2'");
-    if ($result->num_rows != 2) {
+    if ($result === false || $result->num_rows != 2) {
         if (!mysqli_query($con, $sql_createIndexDayTable)) {
-            addCheckMessage("ERROR", "Unable to create index 'IndexDay_2' on table'$tablename_dag'", true);
-            header('location:' . ROOT_DIR . '/validate.php' . mysqli_error($con));
+            error_log("Unable to create index IndexDay_2 on $tablename_dag: " . mysqli_error($con));
+            addCheckMessage("ERROR", "Unable to create index 'IndexDay_2' on table '$tablename_dag'", true);
+            header('Location: ' . HTML_PATH . 'validate.php');
             die();
         }
     }
 
     // Check index month table
     $result = mysqli_query($con, "SHOW INDEX FROM $tablename_maand WHERE Key_name = 'IndexMonth_2'");
-    if ($result->num_rows != 3) {
+    if ($result === false || $result->num_rows != 3) {
         if (!mysqli_query($con, $sql_createIndexMonthTable)) {
-            addCheckMessage("ERROR", "Unable to create index 'IndexMonth_2' on table'$tablename_maand'", true);
-            header('location:' . ROOT_DIR . '/validate.php' . mysqli_error($con));
+            error_log("Unable to create index IndexMonth_2 on $tablename_maand: " . mysqli_error($con));
+            addCheckMessage("ERROR", "Unable to create index 'IndexMonth_2' on table '$tablename_maand'", true);
+            header('Location: ' . HTML_PATH . 'validate.php');
             die();
         }
     }
@@ -211,21 +225,33 @@ function dbValidationCheck($con, $tablename): void
 
 function getFirstLastRow($con, $tablename, $orderField, $inverter_name, $sortOrder, $limit): void
 {
-    $sql = "select * from $tablename where naam = '$inverter_name' order by $orderField $sortOrder limit $limit";
-    $label = "first: ";
-    if ($sortOrder == "desc") {
-        $label = "last : ";
+    $allowedOrderFields = array('Datum_Dag', 'Datum_Maand');
+    $safeOrderField = in_array($orderField, $allowedOrderFields, true) ? $orderField : 'Datum_Dag';
+    $safeSort = strtolower((string)$sortOrder) === 'desc' ? 'DESC' : 'ASC';
+    $safeLimit = max(1, (int)$limit);
+
+    $sql = "SELECT * FROM $tablename WHERE naam = ? ORDER BY $safeOrderField $safeSort LIMIT $safeLimit";
+    $label = ($safeSort === 'DESC') ? "last : " : "first: ";
+    $stmt = mysqli_prepare($con, $sql);
+    if ($stmt === false) {
+        error_log("getFirstLastRow prepare failed: " . mysqli_error($con));
+        return;
     }
-    if ($result = mysqli_query($con, $sql)) {
-        $cnt = mysqli_field_count($con);
-        $out = "";
-        while ($row = mysqli_fetch_array($result)) {
-            for ($i = 0; $i < $cnt; ++$i) {
-                $out .= $row[$i] . " - ";
+    mysqli_stmt_bind_param($stmt, "s", $inverter_name);
+    if (mysqli_stmt_execute($stmt)) {
+        $result = mysqli_stmt_get_result($stmt);
+        if ($result) {
+            $cnt = mysqli_field_count($con);
+            $out = "";
+            while ($row = mysqli_fetch_array($result)) {
+                for ($i = 0; $i < $cnt; ++$i) {
+                    $out .= $row[$i] . " - ";
+                }
+                addDBInfo("$tablename $label $out");
             }
-            addDBInfo("$tablename $label $out");
         }
     }
+    mysqli_stmt_close($stmt);
 }
 
 function dbUnusedTables($con, $tablename): void

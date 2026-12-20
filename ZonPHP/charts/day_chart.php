@@ -400,22 +400,6 @@ if ($isIndexPage) {
     $zoomEnabled = "false";
 }
 
-// get query parameters
-$paramstr_day = "";
-if (sizeof($_GET) > 0) {
-    foreach ($_GET as $key => $value) {
-        if ($key != "dag") {
-            $paramstr_day .= $key . "=" . $value . "&";
-        }
-    }
-}
-if (strpos($paramstr_day, "?") == 0) {
-    $paramstr_day = '?' . $paramstr_day;
-}
-$maxlink = '<a href= ' . HTML_PATH . 'pages/day.php' . $paramstr_day . 'date=' . $nice_max_date .
-    '><span style="font-family:Arial,Verdana;font-size:12px;color:' . $colors['color_chart_text_subtitle'] .
-    ' ;">' . $nice_max_date . '</span></a>';
-
 $show_temp_axis = "false";
 $show_cum_axis = "true";
 if (strlen($str_temp_vals) > 0) {

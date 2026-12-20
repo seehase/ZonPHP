@@ -1,3 +1,13 @@
+.jqx-disableselect {
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.jqx-window-header {
+    overflow: hidden;
+    white-space: nowrap;
+}
+
 .jqx-window-header-zonphp {
     border: none !important;
     border-radius: 0;

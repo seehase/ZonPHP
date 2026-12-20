@@ -32,18 +32,30 @@ foreach (PLANT_NAMES as $plant) {
 
 $DaysPerMonth = cal_days_in_month(CAL_GREGORIAN, $current_month, $current_year);
 
+$monthStart = $current_year_month . "-01 00:00:00";
+$monthEnd = $current_year_month . "-" . sprintf('%02d', $DaysPerMonth) . " 23:59:59";
 $sql = "SELECT Datum_Maand, Geg_Maand, naam
         FROM " . TABLE_PREFIX . "_maand
-        WHERE Datum_Maand >= '" . $current_year_month . "-01 00:00:00'
-        AND Datum_Maand <= '" . $current_year_month . "-" . sprintf('%02d', $DaysPerMonth) . " 23:59:00'
+        WHERE Datum_Maand >= ? AND Datum_Maand <= ?
         GROUP BY Naam, Datum_Maand, Geg_Maand
         ORDER BY Naam, Datum_Maand ASC";
-$result = mysqli_query($con, $sql) or die("Query failed. maand " . mysqli_error($con));
+$stmt = mysqli_prepare($con, $sql);
+if ($stmt === false) {
+    error_log("month_chart.php prepare failed: " . mysqli_error($con));
+    die("Query failed.");
+}
+mysqli_stmt_bind_param($stmt, "ss", $monthStart, $monthEnd);
+if (!mysqli_stmt_execute($stmt)) {
+    error_log("month_chart.php execute failed: " . mysqli_stmt_error($stmt));
+    mysqli_stmt_close($stmt);
+    die("Query failed.");
+}
+$result = mysqli_stmt_get_result($stmt);
 
 $allValuesPerInverter = array();
 $monthTotal = 0.0;
 $formatter->setPattern('LLLL yyyy');
-if (mysqli_num_rows($result) == 0) {
+if (!$result || mysqli_num_rows($result) == 0) {
     $datum = getTxt("nodata") . datefmt_format($formatter, $chartdate);
 } else {
     $datum = datefmt_format($formatter, $chartdate);
@@ -59,6 +71,7 @@ if (mysqli_num_rows($result) == 0) {
         $monthTotal += $row['Geg_Maand'];
     }
 }
+mysqli_stmt_close($stmt);
 
 ?>
 

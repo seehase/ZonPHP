@@ -20,62 +20,117 @@ foreach ($types as $tk => $tv) {
     }
 }
 $years = array();
-$sql2 = "SELECT distinct(YEAR(Datum_Maand)) as years FROM " . TABLE_PREFIX . "_maand";
+$sql2 = "SELECT DISTINCT YEAR(Datum_Maand) AS years FROM " . TABLE_PREFIX . "_maand ORDER BY years ASC";
 $result = $con->query($sql2);
-while ($row = $result->fetch_row()) {
-    $years[] = $row[0];
+if ($result) {
+    while ($row = $result->fetch_row()) {
+        $years[] = (string)(int)$row[0];
+    }
 }
-$whereInYear = implode(',', $years);
-$whereInMonth = '1,2,3,4,5,6,7,8,9,10,11,12';
-$sort = "";
-if (isset($_GET['sort']) && $_GET['sort'] != "undefined") {
-    $sort = $_GET['sort'];
-} else {
-    $sort = 'desc';
-}
-$visibleInvertersJS = "";
-if (isset($_GET['inverters']) && $_GET['inverters'] != "undefined" && $_GET['inverters'] != "") {
-    $input = explode(',', $_GET['inverters']);
-    $visibleInvertersString = "'" . implode("', '", $input) . "'";
-    $visibleInvertersJS = implode(",", $input);
-} else {
-    $visibleInvertersString = "'" . implode("', '", PLANT_NAMES) . "'";
-    $visibleInvertersJS = implode(",", PLANT_NAMES);
-}
-$whereInClause = " where naam in ($visibleInvertersString)";
 
+$sort = (isset($_GET['sort']) && strtolower((string)$_GET['sort']) === 'asc') ? 'asc' : 'desc';
+$sortSql = ($sort === 'asc') ? 'ASC' : 'DESC';
+
+$visibleInvertersArray = array();
+if (isset($_GET['inverters']) && $_GET['inverters'] !== "undefined" && $_GET['inverters'] !== "") {
+    foreach (explode(',', (string)$_GET['inverters']) as $inv) {
+        $inv = trim($inv);
+        if (in_array($inv, PLANT_NAMES, true)) {
+            $visibleInvertersArray[] = $inv;
+        }
+    }
+}
+if (count($visibleInvertersArray) === 0) {
+    $visibleInvertersArray = array_values(PLANT_NAMES);
+}
+$visibleInvertersArray = array_values(array_unique($visibleInvertersArray));
+$visibleInvertersJS = implode(",", $visibleInvertersArray);
+
+$allMonths = range(1, 12);
 $selectedMonths = array();
-if (isset($_GET['months']) && $_GET['months'] != "undefined" && $_GET['months'] != "") {
-    $selectedMonths = explode(',', $_GET['months']);
-    $selectedMonthsString = $_GET['months'];
-} else {
-    $selectedMonths = explode(',', $whereInMonth);
-    $selectedMonthsString = $whereInMonth;
+if (isset($_GET['months']) && $_GET['months'] !== "undefined" && $_GET['months'] !== "") {
+    foreach (explode(',', (string)$_GET['months']) as $m) {
+        $mInt = (int)trim($m);
+        if ($mInt >= 1 && $mInt <= 12) {
+            $selectedMonths[] = $mInt;
+        }
+    }
 }
+if (count($selectedMonths) === 0) {
+    $selectedMonths = $allMonths;
+}
+$selectedMonths = array_values(array_unique($selectedMonths));
+
 $selectedYears = array();
-if (isset($_GET['years']) && $_GET['years'] != "undefined" && $_GET['years'] != "") {
-    $selectedYears = explode(",", $_GET['years']);
-    $selectedYearsString = $_GET['years'];
-} else {
-    $selectedYears = $years;
-    $selectedYearsString = $whereInYear;
+if (isset($_GET['years']) && $_GET['years'] !== "undefined" && $_GET['years'] !== "") {
+    foreach (explode(",", (string)$_GET['years']) as $y) {
+        $yStr = (string)(int)trim($y);
+        if (in_array($yStr, $years, true)) {
+            $selectedYears[] = $yStr;
+        }
+    }
 }
+if (count($selectedYears) === 0) {
+    $selectedYears = $years;
+}
+$selectedYears = array_values(array_unique($selectedYears));
 
-$sql = "SELECT db1.*
-FROM " . TABLE_PREFIX . "_maand AS db1
-JOIN (SELECT Datum_Maand, sum(Geg_Maand) as mysum FROM " . TABLE_PREFIX . "_maand $whereInClause  AND MONTH(Datum_Maand) IN ($selectedMonthsString) AND YEAR(Datum_Maand) IN ($selectedYearsString) Group by Datum_Maand ORDER BY mysum $sort LIMIT 0,31) AS db2
-ON db1.Datum_Maand = db2.Datum_Maand $whereInClause order by mysum $sort";
-
-$result = mysqli_query($con, $sql) or die("Query failed. de_top_31_dagen " . mysqli_error($con));
 $datum = "Geen data";
 $adatum = array();
-if (mysqli_num_rows($result) > 0) {
-    while ($row = mysqli_fetch_array($result)) {
-        $inverter_name = $row['Naam'];
-        $adatum[] = date("Y-m-d", strtotime($row['Datum_Maand']));
-        $all_valarray[date("Y-m-d", strtotime($row['Datum_Maand']))] [$inverter_name] = $row['Geg_Maand'];
+$all_valarray = array();
+
+if (count($visibleInvertersArray) > 0 && count($selectedMonths) > 0 && count($selectedYears) > 0) {
+    $invPlaceholders = implode(',', array_fill(0, count($visibleInvertersArray), '?'));
+    $monthPlaceholders = implode(',', array_fill(0, count($selectedMonths), '?'));
+    $yearPlaceholders = implode(',', array_fill(0, count($selectedYears), '?'));
+
+    $sql = "SELECT db1.*
+        FROM " . TABLE_PREFIX . "_maand AS db1
+        JOIN (
+            SELECT Datum_Maand, SUM(Geg_Maand) AS mysum
+            FROM " . TABLE_PREFIX . "_maand
+            WHERE Naam IN ($invPlaceholders)
+              AND MONTH(Datum_Maand) IN ($monthPlaceholders)
+              AND YEAR(Datum_Maand) IN ($yearPlaceholders)
+            GROUP BY Datum_Maand
+            ORDER BY mysum $sortSql
+            LIMIT 0, 31
+        ) AS db2
+        ON db1.Datum_Maand = db2.Datum_Maand
+        WHERE db1.Naam IN ($invPlaceholders)
+        ORDER BY db2.mysum $sortSql";
+
+    $stmt = mysqli_prepare($con, $sql);
+    if ($stmt === false) {
+        error_log("ranking_chart.php prepare failed: " . mysqli_error($con));
+        die("Query failed.");
     }
-    $datum = date("M-Y", time());
+    $types = str_repeat('s', count($visibleInvertersArray))
+        . str_repeat('i', count($selectedMonths))
+        . str_repeat('i', count($selectedYears))
+        . str_repeat('s', count($visibleInvertersArray));
+    $bindArgs = array_merge(
+        $visibleInvertersArray,
+        $selectedMonths,
+        array_map('intval', $selectedYears),
+        $visibleInvertersArray
+    );
+    mysqli_stmt_bind_param($stmt, $types, ...$bindArgs);
+    if (!mysqli_stmt_execute($stmt)) {
+        error_log("ranking_chart.php execute failed: " . mysqli_stmt_error($stmt));
+        mysqli_stmt_close($stmt);
+        die("Query failed.");
+    }
+    $result = mysqli_stmt_get_result($stmt);
+    if ($result && mysqli_num_rows($result) > 0) {
+        while ($row = mysqli_fetch_array($result)) {
+            $inverter_name = $row['Naam'];
+            $adatum[] = date("Y-m-d", strtotime($row['Datum_Maand']));
+            $all_valarray[date("Y-m-d", strtotime($row['Datum_Maand']))][$inverter_name] = $row['Geg_Maand'];
+        }
+        $datum = date("M-Y", time());
+    }
+    mysqli_stmt_close($stmt);
 }
 //clean-up category array
 $adatum = array_values(array_unique($adatum));
@@ -150,9 +205,9 @@ if ($isIndexPage) {
             <canvas id="day_ranking_chart_canvas"></canvas>
          </div>';
     $show_legende = "false";
-    $subtitle = "'" . strip($plantNamesJS) . "'";
+    $subtitleJson = json_encode(strip($plantNamesJS), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
 } else {
-    $subtitle = "['" . implode(", ", $selectedYears) . "', '" . $legendMonth . "']";
+    $subtitleJson = json_encode(array(implode(", ", $selectedYears), $legendMonth), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
 }
 
 ?>
@@ -178,7 +233,7 @@ if ($isIndexPage) {
                         visibleInverters += inverter + ",";
                     }
                 } else {
-                    let meta = chart.getDatasetMeta(0);
+                    let meta = chart.getDatasetMeta(idx);
                     let isHidden = meta.hidden === null ? false : meta.hidden;
                     if (!isHidden) {
                         visibleInverters += inverter + ",";
@@ -187,7 +242,7 @@ if ($isIndexPage) {
             }
         }
 
-        let sort = "<?= $sort ?>";
+        let sort = <?= json_encode($sort, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
         window.location.href = "?sort=" + sort +
             "&inverters=" + stripLastChar(visibleInverters) +
             "&months=" + getSelectedMonths() +
@@ -240,7 +295,7 @@ if ($isIndexPage) {
                             labels: {
                                 filter: item => !item.text.includes('line'),
                                 generateLabels: function (chart) {
-                                    const visibleInverters = [<?= $visibleInvertersString ?>];
+                                    const visibleInverters = <?= json_encode($visibleInvertersArray, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
                                     return chart.data.inverters.map(function (inverter) {
                                         const vis = !visibleInverters.includes(inverter);
                                         let idx = findDatasetById(chart.data.datasets, inverter);
@@ -259,7 +314,7 @@ if ($isIndexPage) {
                         },
                         subtitle: {
                             display: true,
-                            text: <?= $subtitle ?>,
+                            text: <?= $subtitleJson ?>,
                             padding: {top: 5, left: 0, right: 0, bottom: 3},
                         },
                     },

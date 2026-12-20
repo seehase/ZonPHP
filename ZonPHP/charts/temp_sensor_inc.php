@@ -30,21 +30,37 @@ if ($sensor_available) {
         $temp_vals[$i] = "NaN";
     }
 
+    $result_sensor = false;
+    $stmt_sensor = false;
     if ($params['useWeewx']) {
-        // use weewx connection and table
-        $sql_sensor =
-            "   SELECT 
-                   dateTime,
-                   $weewx_temp_column  AS val,
-                   from_unixtime(dateTime) as nicedate 
-                FROM $weewx_table_name 
-                WHERE $weewx_timestamp_column > $startUnixTimestamp and $weewx_timestamp_column < $endUnixTimestamp
-                ORDER BY dateTime ASC";
-        $result_sensor = mysqli_query($con_weewx, $sql_sensor) or die("Query failed. $sql_sensor " . mysqli_error($con));
-        $sensor_success = true;
+        $validIdentifier = '/^[A-Za-z0-9_]+$/';
+        if (preg_match($validIdentifier, (string)$weewx_table_name)
+            && preg_match($validIdentifier, (string)$weewx_temp_column)
+            && preg_match($validIdentifier, (string)$weewx_timestamp_column)
+        ) {
+            $sql_sensor =
+                "SELECT dateTime, `$weewx_temp_column` AS val, FROM_UNIXTIME(dateTime) AS nicedate
+                 FROM `$weewx_table_name`
+                 WHERE `$weewx_timestamp_column` > ? AND `$weewx_timestamp_column` < ?
+                 ORDER BY dateTime ASC";
+            $stmt_sensor = mysqli_prepare($con_weewx, $sql_sensor);
+            if ($stmt_sensor !== false) {
+                mysqli_stmt_bind_param($stmt_sensor, "ii", $startUnixTimestamp, $endUnixTimestamp);
+                if (mysqli_stmt_execute($stmt_sensor)) {
+                    $result_sensor = mysqli_stmt_get_result($stmt_sensor);
+                    $sensor_success = ($result_sensor !== false);
+                } else {
+                    error_log("temp_sensor_inc.php execute failed: " . mysqli_stmt_error($stmt_sensor));
+                }
+            } else {
+                error_log("temp_sensor_inc.php prepare failed: " . mysqli_error($con_weewx));
+            }
+        } else {
+            error_log("temp_sensor_inc.php: invalid weewx table or column identifier");
+        }
     }
 
-    if ($sensor_success && mysqli_num_rows($result_sensor) != 0) {
+    if ($sensor_success && $result_sensor && mysqli_num_rows($result_sensor) != 0) {
         while ($row = mysqli_fetch_array($result_sensor)) {
             if (isset($row['val']) && $row['val'] != 0) {
                 // array time = value only if != null
@@ -61,6 +77,9 @@ if ($sensor_available) {
     } else {
         // no data found
         $sensor_success = false;
+    }
+    if ($stmt_sensor !== false) {
+        mysqli_stmt_close($stmt_sensor);
     }
 }
 // ---SENSOR -----------------------------------------------------------------------------------------------------------

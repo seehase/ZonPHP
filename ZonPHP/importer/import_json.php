@@ -32,6 +32,9 @@ function mapLinesToDBValues(array $lines, string $name, $lastImportDate, $import
 
                 // convert date from format 'd.m.y H:i:s' -> 'Y-m-d H:i:s'
                 $newDateTime = DateTime::createFromFormat('d.m.y H:i:s', $valdate);
+                if ($newDateTime === false) {
+                    continue;
+                }
                 $formattedDate = $newDateTime->format('Y-m-d H:i:s');
                 $dateFromDB = $formattedDate;
 

@@ -12,11 +12,11 @@ global $params, $colors;
     <meta name="mobile-web-app-capable" content="yes">
 
     <?php
-    if ($params['autoReload'] > 0) {
-        echo '<meta http-equiv="refresh" content="' . $params['autoReload'] . '" >';
+    if ((int)$params['autoReload'] > 0) {
+        echo '<meta http-equiv="refresh" content="' . (int)$params['autoReload'] . '" >';
     }
     ?>
-    <title><?= $params['farm']['name']; ?></title>
+    <title><?= h($params['farm']['name']); ?></title>
     <!-- use googleapis CDN -->
     <!-- jquery -->
     <link type="text/css" rel="stylesheet"
@@ -51,8 +51,7 @@ global $params, $colors;
     <script src="https://cdnjs.cloudflare.com/ajax/libs/moment.js/2.29.4/moment.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/moment-timezone/0.5.43/moment-timezone-with-data-1970-2030.js"></script>
 
-    <!-- jqwidgets -->
-    <link type="text/css" rel="stylesheet" href="https://jqwidgets.com/public/jqwidgets/styles/jqx.base.css">
+    <!-- header & theme styles -->
     <link type="text/css" rel="stylesheet" href="<?= HTML_PATH ?>inc/styles/jqx.zonphp.css?v=<?= filemtime(ROOT_DIR . '/inc/styles/jqx.zonphp.css') ?>">
 
     <!-- read default styles (static) -->

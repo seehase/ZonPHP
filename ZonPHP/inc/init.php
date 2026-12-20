@@ -10,14 +10,31 @@ include_once "version_info.php";
 include_once "common.php";  // include common library functions to be used everywhere
 
 $debugmode = false;
-error_reporting(E_ALL);          // place these two lines at the top of
-/// error_reporting (E_ALL & ~E_NOTICE & ~E_DEPRECATED);
-ini_set('display_errors', 1);    // the script you are debugging
+error_reporting(E_ALL);
+ini_set('display_errors', $debugmode ? '1' : '0');
+ini_set('log_errors', '1');
 
 /*********************************************************************
  * start session change $zonPHPSessionID when needed
  *********************************************************************/
 
+if (PHP_SAPI !== 'cli') {
+    if (!headers_sent()) {
+        header('X-Content-Type-Options: nosniff');
+        header('X-Frame-Options: SAMEORIGIN');
+    }
+    if (session_status() === PHP_SESSION_NONE) {
+        $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+            || (isset($_SERVER['SERVER_PORT']) && (int)$_SERVER['SERVER_PORT'] === 443);
+        session_set_cookie_params(array(
+            'lifetime' => 0,
+            'path'     => '/',
+            'secure'   => $isHttps,
+            'httponly' => true,
+            'samesite' => 'Lax',
+        ));
+    }
+}
 session_name($zonPHPSessionID);
 session_start();
 

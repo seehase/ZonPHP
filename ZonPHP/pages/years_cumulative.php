@@ -66,16 +66,18 @@ include_once ROOT_DIR . "/charts/years_cumulative_chart.php";
                     <td>
                         <?php
                         foreach (PLANT_NAMES as $inverter) {
-                            echo "<input type='checkbox' id='$inverter' name='inverters' value='$inverter'" . getIsCheckedString($inverter, $visibleInvertersArray) . " onclick='updateCheckedInverters()' >";
-                            echo "<label for='$inverter'>" . $inverter . "</label><br>";
+                            $safeInv = h($inverter);
+                            echo "<input type='checkbox' id='$safeInv' name='inverters' value='$safeInv'" . getIsCheckedString($inverter, $visibleInvertersArray) . " onclick='updateCheckedInverters()' >";
+                            echo "<label for='$safeInv'>" . $safeInv . "</label><br>";
                         }
                         ?>
                     </td>
                     <td>
                         <?php
                         foreach ($years as $year) {
-                            echo "<input type='checkbox' id='$year' name='years' value='$year'" . getIsCheckedString($year, $selectedYears) . " onclick='updateCheckedYears()' >";
-                            echo "<label for='$year'> " . $year . "</label><br>";
+                            $safeYear = h($year);
+                            echo "<input type='checkbox' id='$safeYear' name='years' value='$safeYear'" . getIsCheckedString($year, $selectedYears) . " onclick='updateCheckedYears()' >";
+                            echo "<label for='$safeYear'> " . $safeYear . "</label><br>";
                         }
                         ?>
                     </td>

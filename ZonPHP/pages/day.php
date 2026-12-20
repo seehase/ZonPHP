@@ -39,7 +39,7 @@ include_once "../charts/day_chart.php";
                     <?php if ($_SESSION['date_minimum'] >= $chartdate) echo " hidden"; ?> >
                     <i class="fa fa-angle-left fa-lg"></i>
                 </button>
-                <span><?= $datum ?></span>
+                <span><?= h($datum) ?></span>
                 <button class="btn btn-zonphp"
                         onclick="window.location.href='?date=<?= date('Y-m-d', strtotime("+1 day", $chartdate)) ?>'"
                     <?php if ($_SESSION['date_maximum'] <= $chartdate) echo " hidden"; ?> >

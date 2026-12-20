@@ -21,15 +21,27 @@ $current_year = date('Y', $chartdate);
 $expectedYield = $params['expectedYield'];
 $totalExpectedMonth = $params['totalExpectedMonth'];
 
+$yearInt = (int)date('Y', $chartdate);
 $sql = "SELECT MAX( Datum_Maand ) AS maxi, SUM( Geg_Maand ) AS som, COUNT(Geg_Maand) AS aantal, naam
 	FROM " . TABLE_PREFIX . "_maand
-	where DATE_FORMAT(Datum_Maand,'%y')='" . date('y', $chartdate) . "'
-	GROUP BY naam, month(Datum_Maand)
+	WHERE YEAR(Datum_Maand) = ?
+	GROUP BY naam, MONTH(Datum_Maand)
 	ORDER BY naam ASC";
-$result = mysqli_query($con, $sql) or die("Query failed. jaar " . mysqli_error($con));
+$stmt = mysqli_prepare($con, $sql);
+if ($stmt === false) {
+    error_log("year_chart.php prepare failed: " . mysqli_error($con));
+    die("Query failed.");
+}
+mysqli_stmt_bind_param($stmt, "i", $yearInt);
+if (!mysqli_stmt_execute($stmt)) {
+    error_log("year_chart.php execute failed: " . mysqli_stmt_error($stmt));
+    mysqli_stmt_close($stmt);
+    die("Query failed.");
+}
+$result = mysqli_stmt_get_result($stmt);
 $allValuesPerInverter = array();
 
-if (mysqli_num_rows($result) == 0) {
+if (!$result || mysqli_num_rows($result) == 0) {
     $datum = getTxt("nodata") . date("Y", $chartdate);
 } else {
     while ($row = mysqli_fetch_array($result)) {
@@ -38,13 +50,18 @@ if (mysqli_num_rows($result) == 0) {
     }
     $datum = date("Y", $chartdate);
 }
+mysqli_stmt_close($stmt);
 
 // fetch max values for all months and inverters
 $sqlmax = "SELECT maand,jaar,som, Name FROM (SELECT naam as Name, month(Datum_Maand) AS maand,year(Datum_Maand) AS jaar,sum(Geg_Maand) AS som FROM " .
     TABLE_PREFIX . "_maand GROUP BY naam, maand,jaar ) AS somquery JOIN (SELECT maand as tmaand, max( som ) AS maxgeg FROM ( SELECT naam, maand, jaar, som FROM ( SELECT naam, month( Datum_Maand ) AS maand, year( Datum_Maand ) AS jaar, sum( Geg_Maand ) AS som FROM " .
     TABLE_PREFIX . "_maand GROUP BY naam, maand, jaar ) AS somqjoin ) AS maxqjoin GROUP BY naam,tmaand )AS maandelijks ON (somquery.maand= maandelijks.tmaand AND maandelijks.maxgeg = somquery.som) ORDER BY Name, maand";
 
-$resultmax = mysqli_query($con, $sqlmax) or die("Query failed. jaar-max " . mysqli_error($con));
+$resultmax = mysqli_query($con, $sqlmax);
+if ($resultmax === false) {
+    error_log("year_chart.php max query failed: " . mysqli_error($con));
+    die("Query failed.");
+}
 
 $maxPerMonth = array();
 
@@ -312,7 +329,7 @@ $subtitle = getTxt("total") . ": $totalYear kWh";
                     max_kWp = (max / peak).toFixed(2);
                 }
 
-                return [txt["year"] + " " + new Date().getFullYear() + ":  " + txt["sum"] + " " + totalValue + "kWh = " + total_kWp + "kWh/kWp",
+                return [txt["year"] + " " + <?= (int)$current_year ?> + ":  " + txt["sum"] + " " + totalValue + "kWh = " + total_kWp + "kWh/kWp",
                     txt["max"] + ": " + max.toFixed(2) + "kWh = " + max_kWp + "kWh/kWp - " + txt["avg"] + " " + avg.toFixed(2) + "kWh "];
             }
 

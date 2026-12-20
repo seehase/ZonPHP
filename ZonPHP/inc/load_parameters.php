@@ -15,8 +15,9 @@ function loadParams($htmlpath): array
 
     vadidateParams($params);
     $_SESSION['params'] = $params;
-    if ($params['check']['failed']) {
-        header('location:$htmlpath' . $htmlpath . 'validate.php');
+    if ($params['check']['failed'] && PHP_SAPI !== 'cli' && basename((string)($_SERVER['SCRIPT_NAME'] ?? '')) !== 'validate.php') {
+        header('Location: ' . $htmlpath . 'validate.php');
+        exit;
     }
     return $params;
 }

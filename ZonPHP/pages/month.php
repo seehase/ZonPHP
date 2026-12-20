@@ -40,7 +40,7 @@ include_once ROOT_DIR . "/charts/month_chart.php";
                     <?php if (date('Y-m', $_SESSION['date_minimum']) >= date('Y-m', $chartdate)) echo " hidden"; ?> >
                     <i class="fa fa-angle-left fa-lg"></i>
                 </button>
-                <span><?= $datum ?></span>
+                <span><?= h($datum) ?></span>
                 <button class="btn btn-zonphp"
                         onclick="window.location.href='?date=<?= date('Y-m', strtotime("+1 months", $chartdate)) ?>'"
                     <?php if (date('Y-m', $_SESSION['date_maximum']) <= date('Y-m', $chartdate)) echo " hidden"; ?> >

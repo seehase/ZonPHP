@@ -6,6 +6,7 @@ include_once ROOT_DIR . "/inc/header.php";
 include_once "../charts/years_chart.php";
 
 $myKeys = array_keys($sum_per_year);
+$yearRangeLabel = count($myKeys) > 0 ? ("&nbsp;" . h(min($myKeys)) . " - " . h(max($myKeys))) : "";
 ?>
 
 <div id="page-content">
@@ -15,7 +16,7 @@ $myKeys = array_keys($sum_per_year);
 
     <div id="resize" class="bigCharts">
         <div id="chart_header" class="<?= HEADER_CLASS ?>">
-            <h2><?= getTxt("chart_years_view") . "&nbsp;" . min($myKeys) . " - " . max($myKeys); ?></h2>
+            <h2><?= h(getTxt("chart_years_view")) . $yearRangeLabel; ?></h2>
         </div>
         <div id="total_chart" class="detail-chart-container"
              style="background-color: <?= $colors['color_chartbackground'] ?>;">
