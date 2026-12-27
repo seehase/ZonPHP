@@ -164,6 +164,15 @@ function sanitizeMarkdownUrl(string $rawUrl, array $validDocSlugs = array()): ?s
         return $url;
     }
 
+    // Strictly validated mailto: link
+    if (stripos($url, 'mailto:') === 0) {
+        $email = trim(substr($url, 7));
+        if ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL) !== false) {
+            return 'mailto:' . $email;
+        }
+        return null;
+    }
+
     // Reject javascript:, data:, vbscript:, file:, etc.
     return null;
 }
@@ -378,20 +387,33 @@ function renderMarkdownToSafeHtml(string $markdown, array $validDocSlugs = array
             continue;
         }
 
-        // Paragraph (collect consecutive plain lines)
-        $paraLines = array();
+        // Paragraph (collect consecutive plain lines; support two-space hard line breaks)
+        $paraParts = array();
         while ($i < $total) {
-            $curTrim = trim($lines[$i]);
+            $rawCur = $lines[$i];
+            $curTrim = trim($rawCur);
             if ($curTrim === ''
                 || preg_match('/^(#{1,6}\s+|`{3,}|~{3,}|>|[-*+]\s+|\d+\.\s+|(?:---+|\*\*\*+|___+)$)/', $curTrim)
             ) {
                 break;
             }
-            $paraLines[] = renderMarkdownInline($curTrim, $validDocSlugs);
+            $hasHardBreak = (substr($rawCur, -2) === '  ');
+            $paraParts[] = array(
+                'html' => renderMarkdownInline($curTrim, $validDocSlugs),
+                'br'   => $hasHardBreak,
+            );
             $i++;
         }
-        if (count($paraLines) > 0) {
-            $html[] = '<p>' . implode(' ', $paraLines) . '</p>';
+        if (count($paraParts) > 0) {
+            $paraOut = '';
+            $lastIdx = count($paraParts) - 1;
+            foreach ($paraParts as $idx => $part) {
+                $paraOut .= $part['html'];
+                if ($idx < $lastIdx) {
+                    $paraOut .= $part['br'] ? '<br>' : ' ';
+                }
+            }
+            $html[] = '<p>' . $paraOut . '</p>';
         }
     }
 
