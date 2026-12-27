@@ -54,3 +54,7 @@ All problems and warnings will be shown on this page with a hint how to solve
 ## Feedback / issues
 If you have any question or want to provide feedback please use gitHub issues
 https://github.com/seehase/ZonPHP/issues
+
+## License
+ZonPHP is licensed under the **GNU General Public License v3.0** — see [LICENSE](LICENSE) for details.
+Third-party attributions and CDN library licenses are listed in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).

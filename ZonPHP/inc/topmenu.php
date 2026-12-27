@@ -55,7 +55,7 @@ $activeLangLabel = $languages[$activeLang];
 
 // Preserve safe page query params when switching theme or language
 $preservedParams = array();
-foreach (array('date', 'jaar', 'doc', 'sort', 'inverters', 'months', 'years') as $allowedParam) {
+foreach (array('date', 'jaar', 'doc', 'type', 'sort', 'inverters', 'months', 'years') as $allowedParam) {
     if (isset($_GET[$allowedParam]) && is_scalar($_GET[$allowedParam]) && (string)$_GET[$allowedParam] !== '') {
         $preservedParams[$allowedParam] = (string)$_GET[$allowedParam];
     }

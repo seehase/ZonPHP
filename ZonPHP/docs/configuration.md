@@ -119,7 +119,29 @@ scale = ratio
 
 ---
 
-## 5. Related Documentation
+## 5. Legal Pages (`[legal]`)
+
+ZonPHP includes multi-language **Impressum / Legal Notice** and **Privacy Policy / Datenschutz** pages (`legal.php?type=impressum` and `legal.php?type=privacy`) linked from the footer on every page.
+
+```ini
+[legal]
+showImpressum = true
+showPrivacy = true
+name = ""
+street = ""
+city = ""
+country = ""
+email = ""
+phone = ""
+```
+
+- `showImpressum` / `showPrivacy`: Set to `false` to hide the footer link and disable the page.
+- `name`, `street`, `city`, `country`, `email`, `phone`: Optional operator/contact fields substituted into the templates. Empty fields and empty sections are cleanly omitted.
+- **Upgrade-safe overrides:** Default templates live in `ZonPHP/legal/` (`impressum_<lang>.md`, `privacy_<lang>.md` for `de`, `en`, `fr`, `nl`). To customize without losing changes on upgrade, create `ZonPHP/legal/impressum_<lang>.custom.md` (or `impressum.custom.md`) and `ZonPHP/legal/privacy_<lang>.custom.md` (or `privacy.custom.md`).
+
+---
+
+## 6. Related Documentation
 
 - [Importers & CSV Formats](importers.md)
 - [Late-Arriving CSVs & Reconcile Guide](reconcile.md)

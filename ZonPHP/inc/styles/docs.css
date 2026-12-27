@@ -10,6 +10,10 @@
     align-items: start;
 }
 
+.zp-docs-wrapper.zp-legal-single {
+    grid-template-columns: minmax(0, 1fr);
+}
+
 .zp-docs-card {
     background: #ffffff;
     border: none;

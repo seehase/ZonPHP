@@ -34,6 +34,7 @@ function vadidateParams(&$params): void
     vadidateDatabse($params);
     vadidateImages($params);
     vadidateWeewx($params);
+    validateLegal($params);
     $params['farm']['importer'] = $params['importer'];
 
     $plantNames = preg_split('/\s*,\s*/', trim($params['plantNames']));
@@ -224,6 +225,36 @@ function vadidateDatabse(&$params): void
         addCheckMessage("WARN", "['database']['UTC_is_used'] not set in parameter.php, default set to 'false'");
         $params['database']['UTC_is_used'] = false;
     }
+}
+
+function validateLegal(&$params): void
+{
+    $legal = isset($params['legal']) && is_array($params['legal']) ? $params['legal'] : array();
+
+    $parseBool = function ($value, bool $default): bool {
+        if (is_bool($value)) {
+            return $value;
+        }
+        $normalized = strtolower(trim((string)$value));
+        if ($normalized === '' || $normalized === '0' || $normalized === 'false' || $normalized === 'no' || $normalized === 'off') {
+            return false;
+        }
+        if ($normalized === '1' || $normalized === 'true' || $normalized === 'yes' || $normalized === 'on') {
+            return true;
+        }
+        return $default;
+    };
+
+    $params['legal'] = array(
+        'showImpressum' => array_key_exists('showImpressum', $legal) ? $parseBool($legal['showImpressum'], true) : true,
+        'showPrivacy'   => array_key_exists('showPrivacy', $legal) ? $parseBool($legal['showPrivacy'], true) : true,
+        'name'          => trim((string)($legal['name'] ?? '')),
+        'street'        => trim((string)($legal['street'] ?? '')),
+        'city'          => trim((string)($legal['city'] ?? '')),
+        'country'       => trim((string)($legal['country'] ?? '')),
+        'email'         => trim((string)($legal['email'] ?? '')),
+        'phone'         => trim((string)($legal['phone'] ?? '')),
+    );
 }
 
 function vadidateWeewx(&$params): void

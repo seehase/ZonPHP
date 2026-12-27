@@ -212,3 +212,21 @@ uri = "https://upload.wikimedia.org/wikipedia/commons/7/71/Sun_Earth_Comparison.
 link =
 newtab =
 scale = ratio
+
+
+#######################################################################################################################
+#   Optional legal notice (Impressum) and Privacy Policy (Datenschutz) settings.
+#   Templates live in ZonPHP/legal/ (impressum_<lang>.md, privacy_<lang>.md) and can be overridden safely
+#   across upgrades via impressum_<lang>.custom.md, impressum.custom.md, privacy_<lang>.custom.md, or privacy.custom.md.
+#   Any empty operator/contact fields below are cleanly omitted from the rendered legal pages.
+#######################################################################################################################
+
+[legal]
+showImpressum = true
+showPrivacy = true
+name = ""
+street = ""
+city = ""
+country = ""
+email = ""
+phone = ""

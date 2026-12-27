@@ -21,3 +21,5 @@
 /ZonPHP/reconcile.state.php
 /ZonPHP/reconcile.lock.php
 /ZonPHP/import.state.php
+/ZonPHP/legal/*.custom.md
+/.agents/
