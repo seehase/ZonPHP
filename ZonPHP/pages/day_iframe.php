@@ -5,7 +5,7 @@ if (PHP_SAPI !== 'cli' && !headers_sent()) {
     // Allow embedding this dedicated iframe endpoint from self and WeeWX while
     // keeping X-Frame-Options: SAMEORIGIN from inc/init.php on all regular pages.
     header_remove('X-Frame-Options');
-    header("Content-Security-Policy: frame-ancestors 'self' https://weewx.seehausen.org");
+    header("Content-Security-Policy: frame-ancestors 'self' https://weewx.seehausen.org http://192.168.111.10");
 }
 include_once ROOT_DIR . "/inc/connect.php";
 include_once ROOT_DIR . "/inc/header.php";
